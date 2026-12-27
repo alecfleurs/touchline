@@ -33,7 +33,7 @@ export class Match {
   make(p, team, slot) {
     const q = { p, name: p.name, team, slot, x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, urg: .5, en: p.en0 ?? 1, inj: 0, stun: 0, cd: 0, tried: 0, run: 0, e: {}, off: false, yellow: 0, inA: this.t,
       s: { goals: 0, assists: 0, shots: 0, pass: 0, passOk: 0, key: 0, tackles: 0, inter: 0, fouls: 0, lost: 0, saves: 0, dist: 0, beat: 0 }, ox: 0, oy: 0, jit: this.R() * 6,
-      pos: '', sd: 0, sy: 0, gk: false, vm: 0, acc: 0, pac: p.a.pac / 20, sta: p.a.sta / 20, zx: 0, zy: 0, think: 0, held: 0, dir: null, pace: .6, from: null, fromT: 0, bl: 0, red: false, outA: 0, no: undefined };   // every field up front keeps the engine fast
+      pos: '', sd: 0, sy: 0, gk: false, vm: 0, acc: 0, pac: p.a.pac / 20, sta: p.a.sta / 20, zx: 0, zy: 0, gx: 0, gy: 0, prT: -99, chT: -99, man: null, think: 0, held: 0, dir: null, pace: .6, from: null, fromT: 0, bl: 0, red: false, outA: 0, no: undefined };   // every field up front keeps the engine fast
     this.place(q); return q;
   }
   place(q) { const S = FORMATIONS[this.teams[q.team].form][q.slot]; q.pos = S.pos; q.sd = S.d; q.sy = S.y; q.gk = S.pos === 'GK'; this.feel(q); }
@@ -102,7 +102,9 @@ export class Match {
     for (const q of this.players) {
       if (q.off) continue;
       if (q.cd > 0) q.cd -= DT; if (q.stun > 0) { q.stun -= DT; q.vx *= .75; q.vy *= .75; q.x += q.vx * DT; q.y += q.vy * DT; continue; }
-      const dx = q.tx - q.x, dy = q.ty - q.y, d = hypot(dx, dy), want = d < .4 ? 0 : min(q.vm * q.urg, d * (q.urg > .7 ? 1.6 : .55) + .3), k = d > .01 ? want / d : 0;
+      // he follows his idea of where to be, not every new thought, and does not start walking for a step or two
+      const gd = hypot(q.tx - q.gx, q.ty - q.gy), ga = q === this.owner || this.fly?.to === q || gd > 14 || this.stop ? 1 : q.team !== this.poss ? (q.urg > .7 ? .7 : .3) : q.urg > .9 ? .5 : q.urg > .65 ? .2 : .09; q.gx += (q.tx - q.gx) * ga; q.gy += (q.ty - q.gy) * ga;
+      const dx = q.gx - q.x, dy = q.gy - q.y, d = hypot(dx, dy), idle = q.vx * q.vx + q.vy * q.vy < .3 && q.urg < .65, want = d < (idle ? (q.team === this.poss ? 1.6 : .9) : .4) && !(this.stop && d > .4) ? 0 : min(q.vm * q.urg, d * (q.urg > .7 ? 1.6 : .55) + .3), k = d > .01 ? want / d : 0;
       let ex = dx * k - q.vx, ey = dy * k - q.vy; const e = hypot(ex, ey), sp = hypot(q.vx, q.vy), m = q.acc * DT * (sp > 4 ? 1.15 - sp * .035 : 1); if (e > m) { ex *= m / e; ey *= m / e; }
       q.vx += ex; q.vy += ey; q.x = clamp(q.x + q.vx * DT, -2, LEN + 2); q.y = clamp(q.y + q.vy * DT, -2, WID + 2);
       const v = q.vx * q.vx + q.vy * q.vy; q.s.dist += sqrt(v) * DT;
@@ -137,7 +139,7 @@ export class Match {
           if (q.run > 0) { q.run -= .3; x = min(off + 13, 98); y += (MID - y) * .25; q.urg = 1; if (this.ax(t, q.x) > off + 1 + this.R() && !(this.fly && this.fly.to === q)) { q.run = 0; } }
           else { x = min(x, off - (q.pos === 'ST' ? .2 : .8)); if (du && o && o !== q && ab > 35 && this.ax(t, q.x) > off - 9 && this.R() < (.012 + .016 * du + .008 * men + .01 * (c.dir - 1)) * (q.pos === 'ST' || q.pos[1] === 'W' ? 1.4 : 1) * clamp((104 - off) / 24, .7, 2.2) * (this.t - (this.since || 0) < 9 ? (this.teams[1 - t].tac.pre === 2 ? 2.2 : 1.3) * (c.pre === 0 ? 1.5 : 1) : 1)) q.run = 1.6 + this.R(); }
           // look for a pocket of space to be found in
-          if (q.run <= 0 && (q.jit -= .3) < 0) { q.jit = .9 + this.R() * .9; let best = -9; for (let i = 0; i < 5; i++) { const ox = i ? (this.R() - .5) * 13 : 0, oy = i ? (this.R() - .5) * 13 : 0, sx = clamp(x + ox, 3, off - .5), sy = clamp(y + oy, 2, 66); let n = 99; for (const z of all[D]) n = min(n, hypot(this.ax(t, z.x) - sx, this.ay(t, z.y) - sy)); const v = min(n, 9) * .22 - hypot(ox, oy) * .06 + threat(sx, sy) * 6; if (v > best) { best = v; q.ox = sx - x; q.oy = sy - y; } } }
+          if (q.run <= 0 && (q.jit -= .3) < 0) { q.jit = 1.8 + this.R() * 1.6; let best = -9; for (let i = 0; i < 5; i++) { const ox = i ? (this.R() - .5) * 13 : 0, oy = i ? (this.R() - .5) * 13 : 0, sx = clamp(x + ox, 3, off - .5), sy = clamp(y + oy, 2, 66); let n = 99; for (const z of all[D]) n = min(n, hypot(this.ax(t, z.x) - sx, this.ay(t, z.y) - sy)); const v = min(n, 9) * .22 - hypot(ox, oy) * .06 + threat(sx, sy) * 6; if (v > best) { best = v; q.ox = sx - x; q.oy = sy - y; } } }
           if (q.run <= 0) { x = min(x + q.ox, off - .5); y += q.oy; }
           const d = hypot(this.ax(t, q.x) - x, this.ay(t, q.y) - y); if (q.run <= 0) q.urg = d > 14 ? .78 : d > 7 ? .55 : .3; if (ab > 60 && du === 2) q.urg = max(q.urg, .75);
         } else {
@@ -157,8 +159,8 @@ export class Match {
     const taken = new Set(), opp = all[A].filter(z => z !== o && !z.gk), ds = all[D].filter(q => !q.gk && q.pos !== 'ST' && q.stun <= 0).sort((a, b) => a.zx - b.zx);
     for (const q of ds) {
       let best = null, bd = q.sd < .2 ? 12 : 10; const own = this.ax(D, this.ball.x) < 40;
-      for (const z of opp) if (!taken.has(z)) { const zx = this.ax(D, z.x), zy = this.ay(D, z.y), d = hypot((zx - q.zx) * 1.1, zy - q.zy) - (zx < 20 ? 3 : 0); if (d < bd) { bd = d; best = z; } }
-      if (!best) continue; taken.add(best);
+      for (const z of opp) if (!taken.has(z)) { const zx = this.ax(D, z.x), zy = this.ay(D, z.y), d = hypot((zx - q.zx) * 1.1, zy - q.zy) - (zx < 20 ? 3 : 0) - (q.man === z ? 1.2 : 0); if (d < bd) { bd = d; best = z; } }
+      q.man = best; if (!best) continue; taken.add(best);
       const zx = this.ax(D, best.x), zy = this.ay(D, best.y), g = hypot(zx, zy - MID), loose = [-.7, 0, 1][this.teams[D].tac.pre], tight = 1.2 + (1 - q.e.mar) * 2.6 + (own ? 0 : 1.6) + loose * .9, w = (own ? .72 : .5) - loose * .12 + .25 * q.e.mar, mx = zx - zx / g * tight, my = zy - (zy - MID) / g * tight;
       const x = q.zx + (mx - q.zx) * w, y = q.zy + (my - q.zy) * w; [q.tx, q.ty] = this.world(D, clamp(q.sd < .2 && best.run <= 0 ? max(x, q.zx - 3) : x, 1, 104), y);
       if (best.run > 0 && q.e.pos > this.R() * .55) { q.urg = 1; q.tx += best.vx * .5; q.ty += best.vy * .5; } else q.urg = max(q.urg, own ? .76 : .45);
@@ -166,7 +168,7 @@ export class Match {
   }
   press(ds, o) {
     const D = 1 - o.team, c = this.teams[D].tac, a = this.ax(D, o.x), zone = [42, 63, 106][c.pre], hot = a < zone;
-    const list = ds.filter(q => !q.gk && q.stun <= 0).map(q => ({ q, d: hypot(q.x - o.x, q.y - o.y) + (this.ax(D, q.x) > a + 1.5 ? 4 : 0) })).sort((x, y) => x.d - y.d);
+    const list = ds.filter(q => !q.gk && q.stun <= 0).map(q => ({ q, d: hypot(q.x - o.x, q.y - o.y) + (this.ax(D, q.x) > a + 1.5 ? 4 : 0) - (this.tick - q.prT < 8 ? 3 : 0) })).sort((x, y) => x.d - y.d);
     let n = hot ? (c.pre === 2 && a > 70 || a < 25 ? 2 : 1) : 0;
     if (a < 52) {   // the nearest man between ball and goal steps out to meet him
       const i = list.findIndex(({ q, d }) => d < 15 && this.ax(D, q.x) < a - .3); if (i > 0) { const [z] = list.splice(i, 1); list.unshift(z); } n = max(n, 2);
@@ -174,7 +176,7 @@ export class Match {
     list.slice(0, max(1, n)).forEach(({ q, d }, i) => {
       if (d > (c.pre === 2 ? 26 : 20) && a > 25) return;
       const gx = this.world(D, 0, MID)[0] - o.x, gy = MID - o.y, g = hypot(gx, gy), gap = !hot ? 6 : d > 5 ? 1.6 : .7;
-      const ld = clamp(d / 6, .3, 1.3); q.tx = o.x + o.vx * ld + gx / g * gap; q.ty = o.y + o.vy * ld + gy / g * gap; q.urg = hot ? (d > 3 ? .98 : .85) : .7;
+      const ld = clamp(d / 6, .3, 1.3); q.tx = o.x + o.vx * ld + gx / g * gap; q.ty = o.y + o.vy * ld + gy / g * gap; q.prT = this.tick; q.urg = hot ? (d > 3 ? .98 : .85) : .7;
     });
     // a keeper comes out when an attacker is clean through
     const k = ds.find(q => q.gk); if (k && a < 20 && list[0] && list[0].d > 3.5) { k.tx = (o.x + this.world(D, 0, MID)[0]) / 2; k.ty = (o.y + MID) / 2; k.urg = .9; }
@@ -191,9 +193,9 @@ export class Match {
       for (const q of L) {
         if (q.stun > 0 || q === f?.by && f.age < .6 || f?.offs?.has(q)) continue; const r = f?.to === q ? 0 : f && f.age < .5 ? .4 - .25 * q.e.pos : .12, reach = q.gk ? 1.4 : .7;
         for (let i = 0; i < 26; i++) { const X = P[i * 3], Y = P[i * 3 + 1]; if (P[i * 3 + 2] > 2.2 || X < 0 || X > LEN || Y < 0 || Y > WID) continue; if (q.gk && !this.inBox(q.team, X, Y) && this.ax(q.team, X) > 26) continue;
-          const d = hypot(X - q.x - q.vx * .25, Y - q.y - q.vy * .25), need = max(0, d - reach) / (q.vm * .93) + r; if (need <= i * .2 + .05) { const tt = i * .2 + need * .15; if (tt < bt) { sec = best; st = bt; sx = bx; sy = by; best = q; bt = tt; bx = X; by = Y; } else if (tt < st) { sec = q; st = tt; sx = X; sy = Y; } if (f?.to === q) { q.tx = X; q.ty = Y; q.urg = 1; } break; } }
+          const d = hypot(X - q.x - q.vx * .25, Y - q.y - q.vy * .25), need = max(0, d - reach) / (q.vm * .93) + r; if (need <= i * .2 + .05) { const tt = i * .2 + need * .15 - (this.tick - q.chT < 8 ? .35 : 0); if (tt < bt) { sec = best; st = bt; sx = bx; sy = by; best = q; bt = tt; bx = X; by = Y; } else if (tt < st) { sec = q; st = tt; sx = X; sy = Y; } if (f?.to === q) { q.tx = X; q.ty = Y; q.urg = 1; } break; } }
       }
-      if (best) { best.tx = bx; best.ty = by; best.urg = 1; } if (sec && (!f?.to || L[0].team !== f.team)) { sec.tx = sx; sec.ty = sy; sec.urg = .95; }
+      if (best) { best.chT = this.tick; best.tx = bx; best.ty = by; best.urg = 1; } if (sec && (!f?.to || L[0].team !== f.team)) { sec.tx = sx; sec.ty = sy; sec.urg = .95; }
       if (!best && f?.tx !== undefined) { const q = L.filter(q => !q.gk && q.stun <= 0 && !f.offs?.has(q)).sort((a, b) => hypot(a.x - f.tx, a.y - f.ty) - hypot(b.x - f.tx, b.y - f.ty))[0]; if (q) { q.tx = f.tx; q.ty = f.ty; q.urg = 1; } }
     }
   }

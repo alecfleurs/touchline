@@ -1,6 +1,5 @@
 // The player's body: one smooth skin over 15 bones, plus a painted texture for kit, number, face and boots.
 import * as THREE from 'three';
-import { J } from './pose.js';
 const TX = 512, REG = { shirt: [0, 0, 512, 200], shorts: [0, 204, 250, 56], sleeve: [256, 204, 250, 56], sock: [0, 264, 250, 56], skin: [256, 264, 120, 56], boot: [384, 264, 120, 56], hair: [0, 324, 120, 52], fore: [128, 324, 120, 52], hand: [256, 324, 120, 52], face: [0, 380, 256, 130] };
 const BONES = [[-1, 0, .93, 0], [0, 0, 1.06, 0], [1, 0, 1.24, 0], [2, 0, 1.48, 0], [3, .01, 1.55, 0], [0, 0, .93, .095], [5, 0, .5, .1], [6, 0, .09, .1], [0, 0, .93, -.095], [8, 0, .5, -.1], [9, 0, .09, -.1], [2, 0, 1.42, .185], [11, 0, 1.145, .2], [2, 0, 1.42, -.185], [13, 0, 1.145, -.2]];
 const SEG = 12;
@@ -58,7 +57,7 @@ export class Body {
     this.cv = document.createElement('canvas'); this.cv.width = this.cv.height = TX; this.tex = new THREE.CanvasTexture(this.cv); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 2;
     this.bones = BONES.map(() => new THREE.Bone()); BONES.forEach(([p, x, y, z], j) => { const o = p < 0 ? [0, 0, 0, 0] : BONES[p]; this.bones[j].position.set(x - o[1], y - o[2], z - o[3]); if (p >= 0) this.bones[p].add(this.bones[j]); });
     this.mesh = new THREE.SkinnedMesh(geometry(this.cut), new THREE.MeshStandardMaterial({ map: this.tex, roughness: .72, metalness: 0, envMapIntensity: .8 })); this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.add(this.bones[0]);
-    this.mesh.updateMatrixWorld(true); this.mesh.bind(new THREE.Skeleton(this.bones)); this.root = new THREE.Group(); this.root.scale.setScalar([1.07, 1.05, 1.02, 1.03, 1.06][i % 5]); this.root.add(this.mesh);
+    this.mesh.updateMatrixWorld(true); this.mesh.bind(new THREE.Skeleton(this.bones)); this.root = new THREE.Group(); this.root.rotation.order = 'YXZ'; this.root.scale.setScalar([1.07, 1.05, 1.02, 1.03, 1.06][i % 5]); this.root.add(this.mesh);
   }
   // 0-9 are the original ten men, higher numbers give every signing his own skin, hair and beard
   setLook(l) {
@@ -94,11 +93,6 @@ export class Body {
     { const lip = shade(this.skin, -.38); g.strokeStyle = lip; g.lineWidth = 1.6; g.beginPath(); g.moveTo(cx - 7.5, Y(.645)); g.quadraticCurveTo(cx, Y(.652), cx + 7.5, Y(.645)); g.stroke(); g.strokeStyle = 'rgba(170,70,60,.35)'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(cx - 5, Y(.665)); g.quadraticCurveTo(cx, Y(.676), cx + 5, Y(.665)); g.stroke(); g.fillStyle = shade(this.skin, -.45) + '99'; g.fillRect(cx - 4, Y(.588), 2.4, 1.6); g.fillRect(cx + 1.6, Y(.588), 2.4, 1.6); } g.restore();
     this.tex.needsUpdate = true;
   }
-  apply(p) {
-    const b = this.bones, r = (i, x, y, z) => b[i].rotation.set(x, y, z, 'YXZ');
-    b[0].position.y = .93 + p[J.y]; r(0, p[J.roll], -p[J.yaw], -p[J.lean]); r(1, p[J.sRoll] * .5, -p[J.sYaw] * .4, -p[J.sLean] * .5); r(2, p[J.sRoll] * .5, -p[J.sYaw] * .6, -p[J.sLean] * .5);
-    r(3, 0, -p[J.hYaw] * .4, p[J.hPitch] * .4 + (p[J.lean] + p[J.sLean]) * .35); r(4, 0, -p[J.hYaw] * .6, p[J.hPitch] * .6 + (p[J.lean] + p[J.sLean]) * .35);
-    r(5, -p[J.rOut], -p[J.rTwist], p[J.rHip]); r(6, 0, 0, -p[J.rKnee]); r(7, 0, 0, p[J.rAnkle]); r(8, p[J.lOut], p[J.lTwist], p[J.lHip]); r(9, 0, 0, -p[J.lKnee]); r(10, 0, 0, p[J.lAnkle]);
-    r(11, -p[J.rArmOut], 0, p[J.rArm]); r(12, 0, 0, p[J.rElbow]); r(13, p[J.lArmOut], 0, p[J.lArm]); r(14, 0, 0, p[J.lElbow]);
-  }
+  // P: 15 local rotations and the hip height from motion.js
+  apply(P) { const b = this.bones; for (let i = 0; i < 15; i++) b[i].quaternion.set(P[i * 4], P[i * 4 + 1], P[i * 4 + 2], P[i * 4 + 3]); b[0].position.y = .93 + P[60]; }
 }

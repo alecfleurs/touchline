@@ -23,7 +23,7 @@ export const DUTIES = ['Defend', 'Support', 'Attack'];
 
 // Tactic switches: key, label, choices
 export const TACTICS = [
-  ['men', 'Mentality', ['Very defensive', 'Defensive', 'Balanced', 'Attacking', 'All-out']],
+  ['men', 'Mentality', ['All back', 'Careful', 'Balanced', 'Attack', 'All out']],
   ['pre', 'Pressing', ['Sit off', 'Mid block', 'High press']],
   ['lin', 'Defensive line', ['Deep', 'Normal', 'High']],
   ['tem', 'Tempo', ['Patient', 'Normal', 'Fast']],
