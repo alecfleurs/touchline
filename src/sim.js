@@ -20,7 +20,8 @@ export function xgAt(ax, ay) {
 
 export class Match {
   constructor(home, away, seed = 1, opt = {}) {
-    this.R = rng(seed); this.opt = opt; this.t = 0; this.half = 1; this.added = 0; this.over = false;
+    this.R = rng(seed); this.opt = opt; const x = opt.wx || {}; this.wx = { kd: x.kd ?? KD, touch: x.touch || 0, pass: x.pass || 0, far: x.far || 0, xg: x.xg || 0, spill: x.spill || 0, run: x.run ?? 1, tire: x.tire ?? 1, ax: x.ax || 0, ay: x.ay || 0 }; this.kd = this.wx.kd; this.kp = KD + (this.kd - KD) * .8;      // the players get used to most of what the pitch does
+    this.t = 0; this.half = 1; this.added = 0; this.over = false;
     this.acts = []; this.events = []; this.score = [0, 0]; this.players = []; this.kick = 0; this.owner = null; this.last = null; this.tick = 0;
     this.ball = { x: LEN / 2, y: MID, z: 0, vx: 0, vy: 0, vz: 0 }; this.fly = null; this.stop = 0; this.poss = 0; this.lastTeam = 0;
     this.teams = [home, away].map((s, i) => ({
@@ -41,7 +42,7 @@ export class Match {
   feel(q) {
     const f = fit(q.p, q.pos) * (.84 + .16 * q.en) * (q.p.mul || 1) * this.teams[q.team].boost * (q.inj ? .6 : 1) * (q.team === 0 && !this.opt.neutral ? 1.045 : 1);
     for (const k of KEYS) q.e[k] = q.p.a[k] / 20 * f;
-    q.vm = (6.9 + 2.3 * q.p.a.pac / 20) * (.88 + .12 * q.en) * (q.inj ? .6 : 1); q.acc = 3.4 + 2.2 * q.p.a.pac / 20;
+    q.vm = (6.9 + 2.3 * q.p.a.pac / 20) * (.88 + .12 * q.en) * (q.inj ? .6 : 1) * this.wx.run; q.acc = 3.4 + 2.2 * q.p.a.pac / 20;
   }
   ax(t, x) { return t ? LEN - x : x; }
   ay(t, y) { return t ? WID - y : y; }
@@ -108,7 +109,7 @@ export class Match {
       let ex = dx * k - q.vx, ey = dy * k - q.vy; const e = hypot(ex, ey), sp = hypot(q.vx, q.vy), m = q.acc * DT * (sp > 4 ? 1.15 - sp * .035 : 1); if (e > m) { ex *= m / e; ey *= m / e; }
       q.vx += ex; q.vy += ey; q.x = clamp(q.x + q.vx * DT, -2, LEN + 2); q.y = clamp(q.y + q.vy * DT, -2, WID + 2);
       const v = q.vx * q.vx + q.vy * q.vy; q.s.dist += sqrt(v) * DT;
-      q.en = max(.3, q.en - (v * .72 + 2.2 + (v > 36 ? 26 : 0)) * (this.teams[q.team].tac.pre === 2 ? 1.3 : 1) * DT * 1.25e-5 * (1.55 - .9 * q.sta) * (q.gk ? .5 : 1) + (v < 3 ? 2e-6 : 0));
+      q.en = max(.3, q.en - (v * .72 + 2.2 + (v > 36 ? 26 : 0)) * (this.teams[q.team].tac.pre === 2 ? 1.3 : 1) * this.wx.tire * DT * 1.25e-5 * (1.55 - .9 * q.sta) * (q.gk ? .5 : 1) + (v < 3 ? 2e-6 : 0));
     }
     // nobody stands inside anybody else
     const N = this.players; for (let i = 0; i < 22; i++) { const p = N[i]; if (p.off) continue; for (let j = i + 1; j < 22; j++) { const q = N[j]; if (q.off) continue; const dx = q.x - p.x; if (dx > .95 || dx < -.95) continue; const dy = q.y - p.y; if (dy > .95 || dy < -.95) continue; const d = hypot(dx, dy) || .01; if (d > .95) continue; const k = (.95 - d) * .22 / d; p.x -= dx * k; p.y -= dy * k; q.x += dx * k; q.y += dy * k; } }
@@ -183,7 +184,7 @@ export class Match {
   }
   path() {
     const b = this.ball, P = []; let { x, y, z, vx, vy, vz } = b; const h = .2;
-    for (let i = 0; i < 26; i++) { P.push(x, y, z); x += vx * h; y += vy * h; if (z > 0 || vz > 0) { z += vz * h - GRAV * h * h / 2; vz -= GRAV * h; if (z < 0) { z = 0; vz = -vz * .42; vx *= .65; vy *= .65; if (vz < 1.4) vz = 0; } } else { const k = 1 - KD * h - (this.fly && i * h + this.fly.age > this.fly.T ? .05 : 0); vx *= k; vy *= k; } }
+    for (let i = 0; i < 26; i++) { P.push(x, y, z); x += vx * h; y += vy * h; if (z > 0 || vz > 0) { vx += this.wx.ax * h; vy += this.wx.ay * h; z += vz * h - GRAV * h * h / 2; vz -= GRAV * h; if (z < 0) { z = 0; vz = -vz * .42; vx *= .65; vy *= .65; if (vz < 1.4) vz = 0; } } else { const k = 1 - this.kd * h - (this.fly && i * h + this.fly.age > this.fly.T ? .05 : 0); vx *= k; vy *= k; } }
     return P;
   }
   chase(all) {
@@ -205,8 +206,8 @@ export class Match {
   roll() {
     const b = this.ball, f = this.fly; if (f) f.age += DT;
     b.x += b.vx * DT; b.y += b.vy * DT;
-    if (b.z > 0 || b.vz > 0) { b.z += b.vz * DT - GRAV * DT * DT / 2; b.vz -= GRAV * DT; if (b.z <= 0) { b.z = 0; b.vz = -b.vz * .42; b.vx *= .65; b.vy *= .65; if (b.vz < 1.4) b.vz = 0; } }
-    else if (!f?.shot) { const k = 1 - KD * DT - (f && f.age > f.T ? .025 : 0); b.vx *= k; b.vy *= k; }
+    if (b.z > 0 || b.vz > 0) { if (!f?.shot) { b.vx += this.wx.ax * DT; b.vy += this.wx.ay * DT; } b.z += b.vz * DT - GRAV * DT * DT / 2; b.vz -= GRAV * DT; if (b.z <= 0) { b.z = 0; b.vz = -b.vz * .42; b.vx *= .65; b.vy *= .65; if (b.vz < 1.4) b.vz = 0; } }
+    else if (!f?.shot) { const k = 1 - this.kd * DT - (f && f.age > f.T ? .025 : 0); b.vx *= k; b.vy *= k; }
     if (f?.shot) { if (f.age >= f.T) this.arrive(f); return; }
     if (b.x < 0 || b.x > LEN || b.y < 0 || b.y > WID) return this.out();
     if (b.z > 2.7 || f && f.loft && f.age < f.T * .5) return;
@@ -220,7 +221,7 @@ export class Match {
     const sp = hypot(b.vx, b.vy); c.sort((p, q) => hypot(p.x - b.x, p.y - b.y) - hypot(q.x - b.x, q.y - b.y) - (this.R() - .5) * .8);
     for (const q of c) {
       q.tried = this.kick; if (f?.offs?.has(q)) return this.offside(q);
-      const mine = !f || f.team === q.team, p = mine ? clamp(.93 + .09 * q.e.tec - max(0, sp - 13) * .012, .5, .995) : clamp((q.gk ? .95 : .52 + .4 * q.e.pos) - max(0, sp - 9) * .022, .12, .97);
+      const mine = !f || f.team === q.team, p = mine ? clamp(.93 + .09 * q.e.tec - max(0, sp - 13) * .012 - this.wx.touch * (1.5 - q.e.tec), .5, .995) : clamp((q.gk ? .95 : .52 + .4 * q.e.pos) - max(0, sp - 9) * .022, .12, .97);
       if (this.R() < p) return this.take(q);
       if (mine || this.R() < .4) { const a = atan2(b.vy, b.vx) + (this.R() - .5) * 1.8, v = 2 + sp * .28; b.vx = cos(a) * v; b.vy = sin(a) * v; this.kick++; if (f && !mine) this.last = q; this.lastTeam = q.team; if (this.fly) { this.fly = { by: f.by, team: f.team, age: f.T, T: f.T, touched: 1 }; } q.stun = .3; return; }
     }
@@ -277,7 +278,7 @@ export class Match {
   // chance that a ground ball from (x,y) reaches (u,v): could anyone get to the lane before it?
   lane(t, x, y, u, v, v0) {
     const d = hypot(u - x, v - y), nx = (u - x) / d, ny = (v - y) / d; let m = 9;
-    for (const z of this.players) { if (z.team === t || z.off) continue; const rx = z.x - x, ry = z.y - y, s = clamp(rx * nx + ry * ny, 1.5, d); for (const w of [s, min(d, s + 4)]) { const tb = -log(max(.05, 1 - KD * w / v0)) / KD, dd = hypot(x + nx * w - z.x - z.vx * .3, y + ny * w - z.y - z.vy * .3), g = dd - 1 - max(0, tb - .4) * 5.2; if (g < m) m = g; } }
+    for (const z of this.players) { if (z.team === t || z.off) continue; const rx = z.x - x, ry = z.y - y, s = clamp(rx * nx + ry * ny, 1.5, d); for (const w of [s, min(d, s + 4)]) { const tb = -log(max(.05, 1 - this.kp * w / v0)) / this.kp, dd = hypot(x + nx * w - z.x - z.vx * .3, y + ny * w - z.y - z.vy * .3), g = dd - 1 - max(0, tb - .4) * 5.2; if (g < m) m = g; } }
     return sig(m * .95 + .9);
   }
   decide(o) {
@@ -299,7 +300,7 @@ export class Match {
         if (k === 2) u += (t ? -1 : 1) * 3; if (u < 2 || u > LEN - 2 || v < 1 || v > WID - 1) continue;
         const d = hypot(u - o.x, v - o.y), au = this.ax(t, u), av = this.ay(t, v); let P, n = this.nearest(o, u, v);
         if (k === 1) { P = sig((n - 1.6 - d * .1) * .6) * (.86 - max(0, d - 25) * .009) * (.72 + .3 * (abs(ay - MID) > 15 && au > 88 ? o.e.cro : o.e.pas)); if (n < 3) P *= .8 + .4 * (m.e.hea - .5); }
-        else { P = this.lane(t, o.x, o.y, u, v, 9 + KD * d) * (1 - d * .0032 * (1.5 - o.e.pas)); if (k === 2) P *= .8; if (d > 32) P *= .75; }
+        else { P = this.lane(t, o.x, o.y, u, v, 9 + this.kp * d) * (1 - d * .0032 * (1.5 - o.e.pas)); if (k === 2) P *= .8; if (d > 32) P *= .75; }
         P *= 1 - tired * .1 * (1.2 - o.e.tec);
         const gain = threat(au, av) * (.55 + .45 * min(1, n / 5)), lose = threat(LEN - au, WID - av) * .9 + .004, prog = (au - ax) / 100;
         let U = P * (gain + (prog > 0 ? prog * .013 * dirw * (1 + itch * 1.1) : prog * .014 * (1 + men * .15 + itch * 1.3))) - (1 - P) * (lose * lossW + .013);
@@ -330,9 +331,9 @@ export class Match {
   pass(o, m, x, y, loft, err = 1) {
     const b = this.ball, t = o.team, d = max(2, hypot(x - o.x, y - o.y)), near = this.nearest(o), oa = this.ax(t, o.x);
     if (near < 2.6 && oa > 84 && abs(o.y - MID) > 12 && !this.stop && m && this.R() < .3) { this.teams[t].st.pass++; o.s.pass++; this.kick++; this.owner = null; this.fly = null; this.lastTeam = 1 - t; b.vx = (t ? -1 : 1) * 9; b.vy = (o.y < MID ? -1 : 1) * (this.R() < .75 ? 1 : 14); return; }
-    const wideCross = loft && this.ax(t, x) > 86 && abs(o.y - MID) > 14, sk = wideCross ? o.e.cro : o.e.pas, sd = (.018 + .085 * (1 - sk) * (1 + d / 60)) * err * (near < 2 ? 1.35 : 1) * (.86 + .14 * this.teams[t].tac.dir), g = () => (this.R() + this.R() + this.R() - 1.5) * 1.5;
+    const wideCross = loft && this.ax(t, x) > 86 && abs(o.y - MID) > 14, sk = wideCross ? o.e.cro : o.e.pas, sd = (.018 + .085 * (1 - sk) * (1 + d / 60)) * err * (near < 2 ? 1.35 : 1) * (.86 + .14 * this.teams[t].tac.dir) * (1 + this.wx.pass + (d > 22 ? this.wx.far : 0)), g = () => (this.R() + this.R() + this.R() - 1.5) * 1.5;
     const a = atan2(y - b.y, x - b.x) + g() * sd, D = d * (1 + g() * sd * (loft ? 1.6 : .8)); this.kick++; o.tried = this.kick; this.act(o, err === .6 ? 'throw' : o.gk && loft && err > 1 ? 'punt' : 'kick', d); let T;
-    if (loft) { T = .75 + d * .042; b.vx = cos(a) * D / T; b.vy = sin(a) * D / T; b.vz = GRAV * T / 2 - .2; b.z = .3; T -= .15; } else { const v = 9 + KD * D; b.vx = cos(a) * v; b.vy = sin(a) * v; b.vz = 0; T = -log(1 - KD * D / v) / KD; }
+    if (loft) { T = .75 + d * .042; b.vx = cos(a) * D / T - this.wx.ax * T * .25; b.vy = sin(a) * D / T - this.wx.ay * T * .25; b.vz = GRAV * T / 2 - .2; b.z = .3; T -= .15; } else { const v = 9 + this.kp * D; b.vx = cos(a) * v; b.vy = sin(a) * v; b.vz = 0; T = -log(1 - this.kp * D / v) / this.kp; }
     // who is offside at this moment
     let m1 = 0, m2 = 0; for (const q of this.players) if (q.team !== t && !q.off) { const z = this.ax(t, q.x); if (z > m1) { m2 = m1; m1 = z; } else if (z > m2) m2 = z; }
     const ln = max(m2, this.ax(t, b.x), LEN / 2), offs = this.free ? null : new Set(this.players.filter(q => q.team === t && q !== o && !q.off && this.ax(t, q.x) > ln + .25));
@@ -341,7 +342,7 @@ export class Match {
   }
   shotXg(o, head) {
     const t = o.team, ax = this.ax(t, o.x), ay = this.ay(t, o.y), d = hypot(LEN - ax, ay - MID), q = xgAt(ax, ay), near = this.nearest(o); let z = log(q / (1 - q));
-    z += (head ? -1 + (o.e.hea - .55) * 2 : ((d > 17 ? o.e.lon : o.e.fin) - .58) * 2.2) - (near < 1.6 ? .55 : near < 3 ? .25 : 0) + .16; let bl = 0;
+    z += (head ? -1 + (o.e.hea - .55) * 2 : ((d > 17 ? o.e.lon : o.e.fin) - .58) * 2.2) - (near < 1.6 ? .55 : near < 3 ? .25 : 0) + .16 + this.wx.xg; let bl = 0;
     if (!head) for (const s of this.players) if (s.team !== t && !s.off && !s.gk) { const u = this.ax(t, s.x) - ax, v = this.ay(t, s.y) - ay, k = u / max(1, LEN - ax); if (u > .4 && k < .95 && abs(v - (MID - ay) * k) < .8 + (1 - k) * .4) bl = min(.6, bl + .24); }
     o.bl = bl; return sig(z) * (1 - bl * .75);
   }
@@ -365,8 +366,8 @@ export class Match {
     this.lastTeam = D; this.fly = null; this.kick++;
     if (f.res === 'save') {
       const k = f.k; if (!k) return; k.s.saves++; this.teams[D].st.saves++; k.x += clamp(b.x - k.x, -1.5, 1.5); k.y += clamp(b.y - k.y, -2.5, 2.5); this.last = k;
-      const r = R(); if (r < .5 + .25 * (k.e.gk - .5) && f.mode !== 'pen') { this.take(k); k.think = 3 + R() * 2; return; } b.x = t ? .6 : LEN - .6;
-      if (r < .9) { b.x = t ? -.2 : LEN + .2; return this.out(); } const a = (t ? 0 : PI) + (R() - .5) * 2.2, v = 5 + R() * 6; b.vx = cos(a) * v; b.vy = sin(a) * v; k.stun = .5; return;
+      const r = R(); if (r < .5 + .25 * (k.e.gk - .5) - this.wx.spill && f.mode !== 'pen') { this.take(k); k.think = 3 + R() * 2; return; } b.x = t ? .6 : LEN - .6;
+      if (r < .9 - this.wx.spill * .6) { b.x = t ? -.2 : LEN + .2; return this.out(); } const a = (t ? 0 : PI) + (R() - .5) * 2.2, v = 5 + R() * 6; b.vx = cos(a) * v; b.vy = sin(a) * v; k.stun = .5; return;
     }
     if (f.res === 'post') { b.x = t ? .5 : LEN - .5; this.lastTeam = t; const a = (t ? 0 : PI) + (R() - .5) * 2, v = 7 + R() * 6; b.vx = cos(a) * v; b.vy = sin(a) * v; return; }
     if (R() < .55) { const v = 13; b.vx = (t ? -1 : 1) * v; b.vy = (b.y < MID ? -1 : 1) * v * .9; } else { const a = R() * 2 * PI, v = 3 + R() * 7; b.vx = cos(a) * v; b.vy = sin(a) * v; }

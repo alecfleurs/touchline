@@ -1,8 +1,8 @@
-// node tools/bench.js [matches] : average match facts between equal teams, next to real top-league numbers
+// node tools/bench.js [matches], WX=rain for weather : average match facts between equal teams, next to real top-league numbers
 import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads';
-import { Match } from '../src/sim.js'; import { CLUBS, sheet, makeSquad } from '../src/data.js';
+import { some } from '../src/weather.js'; import { Match } from '../src/sim.js'; import { CLUBS, sheet, makeSquad } from '../src/data.js';
 const run = (n, off) => { const A = {}, add = (k, v) => A[k] = (A[k] || 0) + v, sc = {};
-  for (let i = 0; i < n; i++) { const s = off + i, c = CLUBS[s % 8], d = CLUBS[(s * 3 + 1) % 8]; const h = sheet(c, s * 2 + 1, { squad: makeSquad(+process.env.LV || 12.5, s * 2 + 1) }), a = sheet(d, s * 2 + 2, { squad: makeSquad(+process.env.LV || 12.5, s * 2 + 2) }); const m = new Match(h, a, s).play();
+  for (let i = 0; i < n; i++) { const s = off + i, c = CLUBS[s % 8], d = CLUBS[(s * 3 + 1) % 8]; const h = sheet(c, s * 2 + 1, { squad: makeSquad(+process.env.LV || 12.5, s * 2 + 1) }), a = sheet(d, s * 2 + 2, { squad: makeSquad(+process.env.LV || 12.5, s * 2 + 2) }); const m = new Match(h, a, s, { wx: process.env.WX ? some(process.env.WX, +(process.env.TEMP || 12), .6, s) : null }).play();
     add('n', 1); add('home', m.score[0] > m.score[1]); add('draw', m.score[0] === m.score[1]); add('nil', !(m.score[0] + m.score[1])); add('goals', m.score[0] + m.score[1]); add('four', m.score[0] + m.score[1] > 3); for (const T of m.teams) for (const k in T.st) add(k, T.st[k]); add('pens', m.events.filter(e => e.type === 'pen').length); add('heads', m.events.filter(e => e.type === 'shot' && e.head).length); add('far', m.events.filter(e => e.type === 'shot' && !e.mode && Math.hypot(105 - e.x, e.y - 34) > 18).length); add('en', m.players.filter(q => !q.gk && !q.inA).reduce((s, q) => s + q.en, 0) / Math.max(1, m.players.filter(q => !q.gk && !q.inA).length)); const f = m.players.filter(q => !q.gk && !q.inA && !q.off); add('km', f.reduce((s, q) => s + q.s.dist, 0) / f.length / 1000); add('subs', m.teams[0].subs + m.teams[1].subs); }
   return A; };
 if (!isMainThread) parentPort.postMessage(run(workerData.n, workerData.off));

@@ -3,15 +3,15 @@ import { Match, LEN } from './sim.js';
 import { Stage } from './stage.js';
 import { Plan } from './plan.js';
 import { TACTICS, rate } from './data.js';
-import { $, esc, kitsFor, badge, toast } from './util.js';
+import { $, esc, kitsFor, badge, toast, wicon } from './util.js';
 let G = null, stage = null, last = 0, H = {}; export const game = () => G; export const hooks = o => H = o;
 const AHEAD = 260, body = document.body;
 // o: {home, away: sheets, hc, ac: clubs, side: 0|1|-1 (whose bench is ours), seed, label, ko, level, fill, night, auto, done(M, pen)}
 export async function start(o) {
-  const m = new Match(o.home, o.away, o.seed ?? Math.random() * 1e9 | 0, { auto: o.side < 0 || o.auto }); if (o.side === 1) { m.teams[1].human = true; m.teams[0].human = false; } if (o.side < 0) m.teams.forEach(T => T.human = false); m.players.forEach(q => q.no = q.p.no ?? q.slot + 1);
+  const m = new Match(o.home, o.away, o.seed ?? Math.random() * 1e9 | 0, { auto: o.side < 0 || o.auto, wx: o.wx }); if (o.side === 1) { m.teams[1].human = true; m.teams[0].human = false; } if (o.side < 0) m.teams.forEach(T => T.human = false); m.players.forEach(q => q.no = q.p.no ?? q.slot + 1);
   G = { m, o, kits: kitsFor(o.hc, o.ac), clubs: [o.hc, o.ac], F: [], base: 0, at: 0, seen: 0, shown: [], marks: [], mom: [], run: true, mode: G?.mode ?? 0, sp: G?.sp ?? 1, ph: 'clip', until: 60, sheet: null, ht: 0, done: 0, cut: true, cued: -1, no: new Set(), adv: null, plan: new Plan(), beat: { n: 1, hz: [], fd: 1 / 60, err: 0, worst: 0 } }; record(); G.st = m.teams.map(T => ({ ...T.st }));
   body.className = 'live'; $('adv').hidden = $('talk').hidden = $('sheet').hidden = true; $('gap').hidden = true; $('ban').hidden = true; $('app').hidden = true; $('match').hidden = false; head(); try { await document.fonts.load('700 20px SC'); stage ??= new Stage($('cv')); } catch (e) { stage = null; toast('3D is not available on this device. The match still runs.'); }
-  if (stage) { stage.size(); stage.stadium({ level: o.level || 3, fill: o.fill ?? .8, c1: o.hc.c1, c2: o.hc.c2, name: o.hc.name, ground: o.hc.ground, night: o.night }); stage.dress(G.pl, G.kits); produce(130); stage.draw(G.F, 0, 0, 0, 0, { cut: 1, cam: 'tv', flip: o.side === 1 }); } H.sound?.('kick'); H.crowd?.(1); hud(); last = performance.now(); cancelAnimationFrame(G.raf); loop(last);
+  if (stage) { stage.size(); stage.stadium({ level: o.level || 3, fill: o.fill ?? .8, c1: o.hc.c1, c2: o.hc.c2, name: o.hc.name, ground: o.hc.ground, tod: o.tod, wx: o.wx }); stage.arena.thunder = () => H.thunder?.(); stage.dress(G.pl, G.kits); produce(130); stage.draw(G.F, 0, 0, 0, 0, { cut: 1, cam: 'tv', flip: o.side === 1 }); } H.sound?.('kick'); H.crowd?.(1); H.air?.(o.wx); hud(); last = performance.now(); cancelAnimationFrame(G.raf); loop(last);
 }
 function record() {
   const m = G.m, p = new Float32Array(47); let off = 0; m.players.forEach((q, i) => { p[i * 2] = q.x; p[i * 2 + 1] = q.y; if (q.off) off |= 1 << i; q.no ??= q.p.no ?? 12 + m.teams[q.team].subs; }); p[44] = m.ball.x; p[45] = m.ball.y; p[46] = m.ball.z; if (!G.pl || G.pl.some((q, i) => q !== m.players[i])) G.pl = [...m.players];
@@ -44,6 +44,7 @@ function beat(ts) { const B = G.beat, gap = ts - (B.ts ?? ts); B.ts = ts; if (ga
 const put = (id, t) => { const e = $(id); if (e.dataset.t !== t) { e.dataset.t = t; e.textContent = t; } };
 function loop(ts) {
   if (!G) return; G.raf = requestAnimationFrame(loop); const real = beat(ts); if (real < 0) return; let dt = 0, cam = 'tv'; if (body.className !== 'live' || G.done && !stage) return;
+  if (!G.sheet && !G.skipping && (G.ht || G.done) && ts > (G.idle ||= ts + 1700)) { G.idle = 0; open(G.done ? 'full' : 'half'); }      // never stand still without a way on
   if (G.run) {
     const end = G.base + G.F.length - 1, room = end - G.at; if (room < AHEAD) produce(Math.min(AHEAD - room, G.ph === 'gap' ? 60 : 12)); while (G.marks.length && G.marks[0].at + (G.marks[0].goal ? 60 : 30) < G.at) G.marks.shift(); const mk = G.marks[0]; let v = G.sp;
     if (G.mode === 0) {
@@ -66,7 +67,7 @@ function wipe(t) { const w = $('wipe'); w.textContent = t || ''; w.className = '
 function gap() { const A = G.now, s = A.st, tot = s[0].poss + s[1].poss || 1, m = (A.half - 1) * 45 + Math.min(47, parseInt(A.min) - 1 - (A.half - 1) * 45), L = G.mom.slice(Math.max(0, m - 5), m + 1).reduce((a, b) => a + (b || 0), 0), say = Math.abs(L) < 110 ? 'An even spell.' : `${esc(G.clubs[L > 0 ? 0 : 1].name)} ${Math.abs(L) > 420 ? 'are camped in the other half' : 'are pushing'}.`; $('gap').innerHTML = `<div class="gc">${A.min}'</div>${momentum()}<p>${say}</p><div class="gs"><b>${Math.round(s[0].poss / tot * 100)}%</b><span>Possession</span><b>${Math.round(s[1].poss / tot * 100)}%</b><b>${s[0].shots}</b><span>Shots</span><b>${s[1].shots}</b></div>`; }
 function momentum() { const n = Math.max(1, G.mom.length), K = G.kits, now = (G.now.half - 1) * 45 + Math.min(47, parseInt(G.now.min) - 1 - (G.now.half - 1) * 45); return `<svg class="mom" viewBox="0 0 94 40" preserveAspectRatio="none" aria-label="Pressure by minute"><path d="M0 20h94M45.500 2v36" stroke="#ffffff55" stroke-width=".4"/>${Array.from({ length: Math.min(n, now + 1) }, (_, i) => { const v = Math.max(-18, Math.min(18, (G.mom[i] || 0) / 26)); return v ? `<rect x="${i}" y="${v > 0 ? 20 - v : 20}" width=".8" height="${Math.abs(v)}" fill="${K[v > 0 ? 0 : 1].c}"/>` : ''; }).join('')}</svg>`; }
 // ---- controls: the left thumb sets how brave we are, the right thumb opens everything else ---------------------
-function head() { G.clubs.forEach((c, i) => { $('n' + i).innerHTML = badge(c, 26) + `<span>${esc(c.code || c.name)}</span>`; $('n' + i).style.setProperty('--c', G.kits[i].c); }); $('comp').textContent = G.o.label || 'Friendly'; if (G.pen) $('sc').textContent = G.m.score.join(' : '); }
+function head() { G.clubs.forEach((c, i) => { $('n' + i).innerHTML = badge(c, 26) + `<span>${esc(c.code || c.name)}</span>`; $('n' + i).style.setProperty('--c', G.kits[i].c); }); $('comp').innerHTML = esc(G.o.label || 'Friendly') + (G.o.wx ? ` ${wicon(G.o.wx.k)} ${G.o.wx.temp}°` : ''); if (G.pen) $('sc').textContent = G.m.score.join(' : '); }
 const seg = (k, L, v, x = '') => `<div class="seg">${L.map((l, i) => `<button data-${k}="${i}" ${x} aria-pressed="${i === v}">${l}</button>`).join('')}</div>`;
 const I = { pause: 'M8 5v14M16 5v14', play: 'M7 4l13 8-13 8z', skip: 'M5 5l9 7-9 7zM18 5v14', subs: 'M7 4v13l-3-3M7 17l3-3M17 20V7l-3 3M17 7l3 3', talk: 'M4 5h16v11H11l-5 4v-4H4z', tac: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4', stats: 'M5 20V11M12 20V4M19 20v-6' }, svg = k => `<svg viewBox="0 0 24 24"><path d="${I[k]}"/></svg>`;
 const MEN = ['All back', 'Careful', 'Balanced', 'Attack', 'All out'];
@@ -76,10 +77,11 @@ export function hud() {
 }
 export const panel = () => { hud(); if (G?.sheet) sheet(); };
 function open(k) { if (!G) return; if (!G.sheet) G.was = G.run; G.run = false; G.sheet = k; $('talk').hidden = true; sheet(); hud(); $('sheet').scrollTop = 0; }
-function close() { if (!G || !G.sheet || 'half full'.includes(G.sheet)) return; G.sheet = null; $('sheet').hidden = true; if (G.was && !G.done) G.run = true; hud(); }
+function close() { if (!G || !G.sheet || 'half full'.includes(G.sheet)) return; if (G.ht || G.done) { G.sheet = G.done ? 'full' : 'half'; return sheet(); } G.sheet = null; $('sheet').hidden = true; if (G.was) G.run = true; hud(); }
+function second() { G.sheet = null; $('sheet').hidden = $('talk').hidden = true; G.ht = 0; G.wait = 0; G.run = true; if (G.mode === 0) { G.ph = 'clip'; G.until = G.at + 60; } G.cut = true; H.sound?.('kick'); hud(); }
 const TALK = [['push', 'Demand more', 'When you are not winning'], ['praise', 'Encourage', 'When you are level or ahead'], ['calm', 'Calm it down', 'When you are ahead']];
 function sheet() {
-  const S = $('sheet'), k = G.sheet, t = G.o.side, hd = (t, l = 'Back to the match') => `<header><h2>${t}</h2><button class="go" data-m="close">${l}</button></header>`; S.hidden = false; S.className = k;
+  const S = $('sheet'), k = G.sheet, t = G.o.side, hd = (t, l = G.ht ? 'Back to half-time' : 'Back to the match') => `<header><h2>${t}</h2><button class="go" data-m="close">${l}</button></header>`; S.hidden = false; S.className = k;
   if (k === 'subs') { S.innerHTML = hd('Substitutions') + '<div id="sb"></div>'; H.team?.($('sb'), G); }
   if (k === 'tac') { const T = G.m.teams[t]; S.innerHTML = hd('Tactics') + `<div class="tg">${TACTICS.map(([k, l, c]) => `<div class="row"><b>${l}</b>${seg('v', c, T.tac[k], `data-tac="${k}"`)}</div>`).join('')}</div>`; }
   if (k === 'stats') S.innerHTML = hd('Match so far') + `<div class="cols half"><div class="col">${stats()}</div><div class="col">${feed()}</div></div>`;
@@ -101,19 +103,19 @@ function stats() {
   return `${G.shoot ? `<h3>Penalties ${G.pen.join(' : ')}</h3><p>${G.shoot.map(([t, n, k]) => `${esc(n)} ${k ? '✓' : '✗'}`).join(', ')}</p>` : ''}<div class="mom2">${momentum()}</div><div class="st">${R.map(([l, x, y]) => `<b>${x}</b><span>${l}</span><b>${y}</b><i><u style="--a:${G.kits[0].c};flex:${+x || .02}"></u><u style="--a:${G.kits[1].c};flex:${+y || .02}"></u></i>`).join('')}</div>`;
 }
 function ratings() { const M = G.m, best = [...M.players, ...M.teams[0].used, ...M.teams[1].used].sort((a, b) => M.rate(b) - M.rate(a))[0]; return `<p>Player of the match: <b>${esc(best.name)}</b> (${esc(G.clubs[best.team].name)}), ${M.rate(best).toFixed(1)}</p>` + [0, 1].map(t => `<h3>${esc(G.clubs[t].name)}</h3><table><tr><th>Player</th><th>Rating</th><th>G</th><th>A</th><th>Passes</th><th>km</th></tr>${[...M.players.filter(q => q.team === t), ...M.teams[t].used].map(q => `<tr><td>${esc(q.name)} <small>${q.pos}</small></td><td><b>${M.rate(q).toFixed(1)}</b></td><td>${q.s.goals || ''}</td><td>${q.s.assists || ''}</td><td>${q.s.passOk}/${q.s.pass}</td><td>${(q.s.dist / 1000).toFixed(1)}</td></tr>`).join('')}</table>`).join(''); }
-export function setRun(v) { if (!G || G.done || G.ht) return; G.run = v; hud(); }
+export function setRun(v) { if (!G || G.done) return; if (G.ht) return v ? second() : undefined; G.run = v; hud(); }
 function skip() { const g = G; g.run = false; g.skipping = 1; g.m.opt.auto = 1; g.ht = 0; g.sheet = null; $('sheet').hidden = $('adv').hidden = $('talk').hidden = true; hud(); $('gap').hidden = false; $('gap').innerHTML = '<div class="gc" id="sk"></div><p>Playing to the end</p>'; g.wait = 0; const go = () => { if (G !== g) return; const t0 = performance.now(); while (!g.m.over && performance.now() - t0 < 30) { g.m.step(); const k = (g.m.half - 1) * 45 + Math.min(47, (g.m.t - (g.m.half - 1) * 2700) / 60 | 0), x = g.m.ball.x; if (g.m.stop <= 0) g.mom[k] = (g.mom[k] || 0) + (x > 72 ? 1 : x < 33 ? -1 : 0); } if (!g.m.over) { if ($('sk')) $('sk').textContent = `${g.m.minute()}'`; return setTimeout(go); } g.F = []; g.base = 0; g.at = 0; g.rep = 0; g.ph = 'clip'; g.party = null; g.cut = true; record(); g.plan = new Plan(); g.plan.run(g.F, true); g.now = g.F[0]; while (g.seen < g.m.events.length) g.shown.push(g.m.events[g.seen++]); $('gap').hidden = true; $('sc').textContent = g.m.score.join(' : '); H.sound?.('end'); over(); }; go(); }
 export function wire() {
   $('match').addEventListener('click', e => { const b = e.target.closest('button'); if (!G) return; if (!b) { if (e.target.id === 'cv') { if (G.rep === 1) G.stopAt = 0; $('talk').hidden = true; } return; } const a = b.dataset.m, t = G.o.side, d = b.dataset;
     if (a === 'pause') setRun(!G.run); if (a === 'skip') skip(); if (a === 'leave') return leave(); if (a === 'close') close(); if (a === 'subs' || a === 'tac' || a === 'stats') open(a);
-    if (a === 'subs2' || a === 'tac2') { G.sheet = a.slice(0, -1); sheet(); const c = $('sheet').querySelector('[data-m=close]'); c.dataset.m = 'half'; c.textContent = 'Back'; } if (a === 'half') { G.sheet = 'half'; sheet(); }
-    if (a === 'sp') { const v = +d.v; G.mode = v ? 1 : 0; if (v) { G.sp = [1, 1, 2, 4][v]; if (G.ph === 'gap') G.cut = true; G.ph = 'clip'; } else { G.sp = 1; G.ph = 'clip'; G.until = G.at + 10; } G.run = true; if (G.rep === 1) { G.rep = 2; G.at = G.back; G.cut = true; } hud(); }
-    if (a === 'second') { G.sheet = null; $('sheet').hidden = true; G.ht = 0; G.wait = 0; G.run = true; G.ph = 'clip'; G.until = G.at + 60; G.cut = true; H.sound?.('kick'); hud(); }
+    if (a === 'subs2' || a === 'tac2') { G.sheet = a.slice(0, -1); sheet(); }
+    if (a === 'sp') { const v = +d.v; G.mode = v ? 1 : 0; if (v) { G.sp = [1, 1, 2, 4][v]; if (G.ph === 'gap') G.cut = true; G.ph = 'clip'; } else { G.sp = 1; G.ph = 'clip'; G.until = G.at + 10; } if (G.ht) return second(); G.run = true; if (G.rep === 1) { G.rep = 2; G.at = G.back; G.cut = true; } hud(); }
+    if (a === 'second') second();
     if (a === 'talk') { const T = $('talk'); T.hidden = !T.hidden; T.innerHTML = TALK.map(([k, l, s]) => `<button data-sh="${k}"><b>${l}</b><small>${s}</small></button>`).join(''); }
     if (a === 'yes') { G.adv?.[3](); $('adv').hidden = true; toast('Done.', 1); hud(); } if (a === 'no') $('adv').hidden = true;
     if (t < 0) return; if (d.men) { G.m.setTactics(t, { men: +d.men }); hud(); toast(`${MEN[+d.men]}.`, 1); } if (d.tac) { G.m.setTactics(t, { [d.tac]: +d.v }); panel(); }
     if (d.sh) { $('talk').hidden = true; if (G.m.teams[t].boostT && G.m.t < G.m.teams[t].boostT + 300) return toast('Too soon. Let them play.'); const r = G.m.shout(t, d.sh); G.said = r ? 'They come out with fire in their eyes.' : 'Heads went down. That was the wrong tone.'; toast(r ? 'The team responds.' : 'That was the wrong moment for it.', r); panel(); } });
   document.addEventListener('visibilitychange', () => { if (document.hidden && G && G.run) setRun(false); });
 }
-export const back = () => { if (!G) return; if (G.sheet) { if (G.sheet !== 'half' && G.sheet !== 'full') close(); } else open('stats'); };
-export function leave() { H.crowd?.(0); const o = G.o; cancelAnimationFrame(G.raf); G = null; body.className = ''; $('match').hidden = true; $('app').hidden = false; o.left?.(); }
+export const back = () => { if (!G) return; if (G.sheet) { if (G.sheet !== 'half' && G.sheet !== 'full') close(); } else open(G.done ? 'full' : G.ht ? 'half' : 'stats'); };
+export function leave() { H.crowd?.(0); H.air?.(null); const o = G.o; cancelAnimationFrame(G.raf); G = null; body.className = ''; $('match').hidden = true; $('app').hidden = false; o.left?.(); }
