@@ -1,4 +1,7 @@
 # Touchline
-11v11 football manager for Android phones. No build step, no dependencies: serve the folder and open index.html.
-`npm test` runs the checks, `node tools/bench.js 200` compares match averages with real football, `node tools/plans.js 120` plays tactics against each other, `node tools/switch.js 150` tests one tactical switch at a time, `node tools/look.js 3 out.png` draws the moments before shots.
-Idea by Aleksandar Cvetković. Built together by him and Claude (Anthropic). All clubs and players are invented.
+
+A football manager game for Android phones: four divisions, a cup and a Champions League, training, academy, auctions and transfers, facilities, finances, your own colours and badge, and matches in 3D. No ads, no purchases, works offline. Play: https://alecfleurs.github.io/touchline/
+
+No build step: serve the folder and open `index.html`. `npm test` runs the checks. `node tools/bench.js 200` compares match averages with real football (LV=9.6 sets the level), `node tools/plans.js 120` plays tactics against each other, `node tools/switch.js 150` tests one tactical switch at a time, `node tools/career.js 6 2` simulates whole careers.
+
+Idea by Aleksandar Cvetković. Built together by him and Claude (Anthropic). All clubs, players and sponsors are invented. Three.js is MIT licensed (see `lib/three-LICENSE`), the Saira fonts are under the SIL Open Font License.

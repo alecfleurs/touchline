@@ -13,6 +13,9 @@ export const FORMATIONS = {
   '4-2-3-1': f('GK,0,.5 LB,.05,.1 CB,0,.36 CB,0,.64 RB,.05,.9 DM,.32,.37 DM,.32,.63 LW,.72,.12 AM,.7,.5 RW,.72,.88 ST,1,.5'),
   '3-5-2':   f('GK,0,.5 CB,.02,.24 CB,0,.5 CB,.02,.76 LM,.36,.05 CM,.54,.33 DM,.28,.5 CM,.54,.67 RM,.36,.95 ST,1,.4 ST,1,.6'),
   '5-3-2':   f('GK,0,.5 LB,.2,.05 CB,.01,.3 CB,0,.5 CB,.01,.7 RB,.2,.95 CM,.52,.3 DM,.32,.5 CM,.52,.7 ST,1,.4 ST,1,.6'),
+  '4-1-2-1-2': f('GK,0,.5 LB,.08,.08 CB,0,.36 CB,0,.64 RB,.08,.92 DM,.28,.5 CM,.48,.28 CM,.48,.72 AM,.72,.5 ST,1,.38 ST,1,.62'),
+  '4-5-1':   f('GK,0,.5 LB,.05,.1 CB,0,.36 CB,0,.64 RB,.05,.9 LM,.52,.08 CM,.42,.3 CM,.46,.5 CM,.42,.7 RM,.52,.92 ST,1,.5'),
+  '3-4-3':   f('GK,0,.5 CB,.02,.24 CB,0,.5 CB,.02,.76 LM,.42,.06 CM,.42,.37 CM,.42,.63 RM,.42,.94 LW,.9,.18 ST,1,.5 RW,.9,.82'),
   '4-1-4-1': f('GK,0,.5 LB,.05,.1 CB,0,.36 CB,0,.64 RB,.05,.9 DM,.27,.5 LM,.58,.1 CM,.52,.37 CM,.52,.63 RM,.58,.9 ST,1,.5'),
 };
 export const DUTY = { GK: 0, CB: 0, LB: 1, RB: 1, DM: 0, CM: 1, AM: 2, LM: 1, RM: 1, LW: 2, RW: 2, ST: 2 };
@@ -26,13 +29,15 @@ export const TACTICS = [
   ['tem', 'Tempo', ['Patient', 'Normal', 'Fast']],
   ['wid', 'Width', ['Narrow', 'Normal', 'Wide']],
   ['dir', 'Passing', ['Short', 'Mixed', 'Direct']],
+  ['foc', 'Attack through', ['Middle', 'Mixed', 'Wings']],
+  ['tak', 'Tackling', ['Careful', 'Normal', 'Hard']],
 ];
 export const PLANS = {
-  Balanced: { men: 2, pre: 1, lin: 1, tem: 1, wid: 1, dir: 1 },
-  Possession: { men: 3, pre: 1, lin: 2, tem: 0, wid: 2, dir: 0 },
-  Counter: { men: 2, pre: 0, lin: 0, tem: 2, wid: 1, dir: 2 },
-  'High press': { men: 3, pre: 2, lin: 2, tem: 2, wid: 1, dir: 1 },
-  'Low block': { men: 1, pre: 0, lin: 0, tem: 1, wid: 1, dir: 1 },
+  Balanced: { men: 2, pre: 1, lin: 1, tem: 1, wid: 1, dir: 1, foc: 1, tak: 1 },
+  Possession: { men: 3, pre: 1, lin: 2, tem: 0, wid: 2, dir: 0, foc: 1, tak: 1 },
+  Counter: { men: 2, pre: 0, lin: 0, tem: 2, wid: 1, dir: 2, foc: 1, tak: 1 },
+  'High press': { men: 3, pre: 2, lin: 2, tem: 2, wid: 1, dir: 1, foc: 1, tak: 1 },
+  'Low block': { men: 1, pre: 0, lin: 0, tem: 1, wid: 1, dir: 1, foc: 1, tak: 1 },
 };
 
 // How well a player used to one position fills another
@@ -87,3 +92,26 @@ export function sheet(club, seed, over = {}) {
   const form = over.form || club.form, squad = over.squad || makeSquad(club.level, seed), { xi, bench } = pick(squad, form);
   return { name: club.name, form, xi, bench, duty: FORMATIONS[form].map(s => DUTY[s.pos]), tac: { ...PLANS[over.plan || club.plan] }, ...over.set };
 }
+
+// ---- the football world -------------------------------------------------------------------------------
+export const SURNAMES = [...SUR, ...'Albrekt Barrington Cavallin Dekovic Eriksund Ferrand Gantner Halilov Ingersen Jurasek Kovrig Lindqvar Medvešek Novelli Ostrander Popadić Quintero Ravnik Sandoval Tomičić Ugarte Valverde-Ros Wojtan Xandri Ylönen Zagorac Asplund Belmonte Czerny Dahlström Eklund Fiorelli Gudmund Havelka Ivarsson Jokanin Karvonen Lamarque Mendieta-Sol Nordahl Osvaldi Pereyra Rusnak Stavros Tielemann Urbanek Vasko Winther Zeller Brankov Čolaković Đorđan Ferić Grujan Ilinčić Jeremov Kostandin Lazarin Miladin Nenadov Obradin Perišan Radanov Savatić Todorin Vlajkov Živanko'.split(' ')];
+const TOWN = 'Brenmoor Stellavik Varnholt Costamar Ostrava-Sul Lindenau Kastelina Norrhaven Podgrad Riverton-Sea Montclaro Halvarsund Belgrove Drinovo Easterby Fiorenzo Granholm Highmere Iskarna Jadrana Kingsferry Lugano-Alta Mirabel Novigrad-Sever Oakhurst Portovia Quarrytown Rosenfeld Savinja Tornefjord Ulmwald Vidovar Westmarch Yarmoor Zlatibrod Arvendal Birchgate Calderon Dunavik Elmsford Falkenau Grimstad-Vest Hollenbeck Ivanica Jernbane Krasnohor Larkspur Moravina Nyborgen Orlovac Pinehurst Ravenna-Mar Skarholm Timokgrad Ursel Vistula-Nord'.split(' ').map(t => t.split('-')[0]);
+const KIND = ['United', 'City', 'FC', 'Rovers', 'Athletic', 'SK', 'Sporting', 'Wanderers'];
+const PAL = [['#d7263d', '#ffffff'], ['#1f4fd8', '#ffffff'], ['#ffffff', '#111827'], ['#111827', '#ffd23f'], ['#0f8a5f', '#ffffff'], ['#ff7a1a', '#111827'], ['#6d28d9', '#ffffff'], ['#ffd23f', '#1f2a5a'], ['#0ea5c6', '#ffffff'], ['#8a1c2b', '#7fd1ff'], ['#7fd1ff', '#1f2a5a'], ['#c2185b', '#ffffff'], ['#1f2a5a', '#ff5a3c'], ['#5b3a1e', '#ffd23f']];
+export const PATTERNS = { '': 'Plain', stripes: 'Stripes', hoops: 'Hoops', halves: 'Halves', sash: 'Sash', yoke: 'Yoke', band: 'Band' };
+export const DIVISIONS = ['Premier Division', 'First Division', 'Second Division', 'Third Division'];
+export const LEVELS = [14.6, 12.9, 11.2, 9.6];      // average level of a club in each division
+export function worldClubs(seed) {
+  const r = rng(seed), out = []; TOWN.forEach((t, i) => { const c = PAL[(i * 5 + 3) % PAL.length], P = Object.keys(PATTERNS); out.push({ id: i, name: t + ' ' + KIND[(i * 3 + (i / 8 | 0)) % KIND.length], code: t.slice(0, 3).toUpperCase(), c1: c[0], c2: c[1], sh: r() < .5 ? c[1] : c[0], pat: P[r() * r() * P.length | 0], badge: { s: r() * 5 | 0, y: r() * 8 | 0 }, form: Object.keys(FORMATIONS)[r() * 6 | 0], plan: Object.keys(PLANS)[r() * 5 | 0], q: Math.round((r() + r() - 1) * 11) / 10 }); }); return out;
+}
+// Special abilities, as Top Eleven managers know them. They raise the attributes that matter in that situation.
+export const ABILITY = { free: ['Free kick specialist', { lon: 3, cro: 1 }], pen: ['Penalty specialist', { fin: 1.5, dec: 1 }], corner: ['Corner specialist', { cro: 3 }], play: ['Playmaker', { pas: 2, vis: 3 }], drib: ['Dribbler', { dri: 3, tec: 1.5 }], air: ['Strong in the air', { hea: 3, str: 1.5 }], wall: ['Defensive wall', { tac: 2, pos: 2.5 }], shadow: ['Shadow striker', { fin: 2, pos: 2, lon: 1.5 }], one: ['One-on-one stopper', { gk: 1.5, dec: 2 }] };
+export const ABFOR = { GK: ['one'], CB: ['air', 'wall'], LB: ['wall', 'corner'], RB: ['wall', 'corner'], DM: ['wall', 'play'], CM: ['play', 'free'], AM: ['play', 'free', 'shadow'], LM: ['drib', 'corner'], RM: ['drib', 'corner'], LW: ['drib', 'free'], RW: ['drib', 'free'], ST: ['shadow', 'pen', 'air'] };
+// Training drills: name, attributes, tiredness, what the squad takes into the next match
+export const DRILLS = [
+  ['Finishing', 'fin lon', 3, 'att'], ['Attacking patterns', 'pas vis pos', 3, 'att'], ['Crossing and heading', 'cro hea', 3, 'att'], ['One against one', 'dri tec', 4, 'att'],
+  ['Defending shape', 'pos mar', 2, 'def'], ['Tackling', 'tac agg', 4, 'def'], ['Pressing', 'wor tac', 5, 'def'], ['Goalkeeping', 'gk', 2, 'def'],
+  ['Passing circle', 'pas tec', 2, 'pos'], ['Possession game', 'pas dec', 3, 'pos'], ['Video analysis', 'dec vis', 1, 'pos'],
+  ['Sprints', 'pac', 6, 'phy'], ['Endurance run', 'sta wor', 6, 'phy'], ['Gym', 'str hea', 5, 'phy'], ['Stretching', 'sta', 1, 'phy'],
+];
+export { WEIGHT };

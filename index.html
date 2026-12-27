@@ -1,31 +1,17 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Touchline</title>
-<meta name="claude:search" content="Touchline is an 11v11 football manager game for phones. Pick a formation, lineup, player roles and tactics, then watch the match from above in 2D with highlights, live substitutions, tactical changes, statistics and player ratings. Green striped pitch, white team sheets and linesman's flag colours. Similar to a football management simulator.">
+<meta name="claude:search" content="Touchline is a football manager game for phones, in the spirit of online football managers such as Top Eleven. Run a club through four divisions, a cup and a Champions League: line-up, tactics, training, academy, auctions and transfers, stadium, finances and club colours. Matches are shown in 3D with highlights and replays, and friends can be played with club codes.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#1f6b3a"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css"></head>
+<meta name="theme-color" content="#10231a"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script></head>
 <body>
-<main id="app">
-  <section id="pre">
-    <header><h1>Touchline</h1><button id="help" class="ghost">How it works</button></header>
-    <div class="fixture"><button id="club"></button><span>v</span><button id="opp"></button></div>
-    <p id="scout"></p>
-  </section>
-  <section id="live" hidden>
-    <div class="score"><b id="n0"></b><strong id="sc">0 : 0</strong><b id="n1"></b><span id="clock">1'</span></div>
-    <div id="field"><canvas id="cv" aria-label="Match seen from above"></canvas><p id="line" aria-live="polite"></p></div>
-    <nav id="bar">
-      <button id="pause">Pause</button><div class="seg" id="speed"></div><button id="manage" class="flag">Manage</button>
-    </nav>
-  </section>
-  <section id="desk">
-    <nav class="tabs" id="tabs"></nav>
-    <div id="board"></div>
-    <div id="panel"></div>
-  </section>
-  <footer id="foot"></footer>
-</main>
-<dialog id="dlg"><div id="dlgbody"></div></dialog>
+<div id="app"><header id="top"></header><main id="page"></main><nav id="nav" aria-label="Sections"></nav></div>
+<div id="match" hidden>
+  <div id="tv"><canvas id="cv" aria-label="The match in 3D"></canvas><div id="gap" hidden></div><div id="wipe"></div>
+    <div id="score"><b id="n0"></b><strong id="sc">0 : 0</strong><b id="n1"></b><span id="clock">1'</span></div><small id="comp"></small><p id="ban" hidden aria-live="polite"></p></div>
+  <div id="side"><nav class="tabs" id="mt"></nav><div id="mp"></div><div id="mb"></div></div>
+</div>
+<dialog id="dlg"><div id="dlgb"></div></dialog><p id="toast" role="status" hidden></p>
 <script type="module" src="src/ui.js"></script>
 </body></html>
