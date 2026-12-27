@@ -106,7 +106,7 @@ export class Match {
       let ex = dx * k - q.vx, ey = dy * k - q.vy; const e = hypot(ex, ey), sp = hypot(q.vx, q.vy), m = q.acc * DT * (sp > 4 ? 1.15 - sp * .035 : 1); if (e > m) { ex *= m / e; ey *= m / e; }
       q.vx += ex; q.vy += ey; q.x = clamp(q.x + q.vx * DT, -2, LEN + 2); q.y = clamp(q.y + q.vy * DT, -2, WID + 2);
       const v = q.vx * q.vx + q.vy * q.vy; q.s.dist += sqrt(v) * DT;
-      q.en = max(.3, q.en - (v * .72 + 2.2 + (v > 36 ? 26 : 0)) * (this.teams[q.team].tac.pre === 2 ? 1.18 : 1) * DT * 1.25e-5 * (1.55 - .9 * q.sta) * (q.gk ? .5 : 1) + (v < 3 ? 2e-6 : 0));
+      q.en = max(.3, q.en - (v * .72 + 2.2 + (v > 36 ? 26 : 0)) * (this.teams[q.team].tac.pre === 2 ? 1.3 : 1) * DT * 1.25e-5 * (1.55 - .9 * q.sta) * (q.gk ? .5 : 1) + (v < 3 ? 2e-6 : 0));
     }
     // nobody stands inside anybody else
     const N = this.players; for (let i = 0; i < 22; i++) { const p = N[i]; if (p.off) continue; for (let j = i + 1; j < 22; j++) { const q = N[j]; if (q.off) continue; const dx = q.x - p.x; if (dx > .95 || dx < -.95) continue; const dy = q.y - p.y; if (dy > .95 || dy < -.95) continue; const d = hypot(dx, dy) || .01; if (d > .95) continue; const k = (.95 - d) * .22 / d; p.x -= dx * k; p.y -= dy * k; q.x += dx * k; q.y += dy * k; } }
@@ -123,7 +123,7 @@ export class Match {
     for (const T of this.teams) {
       const t = T.i, att = t === A, c = T.tac, ab = this.ax(t, bx), yb = this.ay(t, by), men = c.men - 2;
       const L = att ? clamp(9 + .5 * ab + men * 2.2 + (c.lin - 1) * 2.5, 12, 62) : clamp(4.5 + .5 * ab + men * 1.6 + (c.lin - 1) * 4.5, 8, 57); T.line += clamp(L - T.line, -1.5, 1.1);
-      const len = att ? 39 + men * 2 + (c.dir - 1) * 3 : 30 + (c.lin === 2 ? 1 : 0) - (c.pre === 0 ? 3 : 0), wide = att ? 58 + (c.wid - 1) * 4 : (43 + (c.wid - 1) * 1.5) * clamp(.62 + ab / 110, .72, 1), sh = att ? .22 : .5;
+      const len = att ? 39 + men * 2 + (c.dir - 1) * 3 : 30 + (c.lin === 2 ? 1 : 0) - (c.pre === 0 ? 5 : 0), wide = att ? 58 + (c.wid - 1) * 4 : (43 + (c.wid - 1) * 1.5) * clamp(.62 + ab / 110, .72, 1) * (c.pre === 0 ? .93 : c.pre === 2 ? 1.05 : 1), sh = att ? .22 : .5;
       for (const q of all[t]) {
         if (q === o) continue; if (q.stun > 0) continue;
         if (q.gk) { this.keeperSpot(q, b); continue; }
@@ -135,7 +135,7 @@ export class Match {
         if (att) {
           // runs in behind
           if (q.run > 0) { q.run -= .3; x = min(off + 13, 98); y += (MID - y) * .25; q.urg = 1; if (this.ax(t, q.x) > off + 1 + this.R() && !(this.fly && this.fly.to === q)) { q.run = 0; } }
-          else { x = min(x, off - (q.pos === 'ST' ? .2 : .8)); if (du && o && o !== q && ab > 35 && this.ax(t, q.x) > off - 9 && this.R() < (.012 + .016 * du + .008 * men + .01 * (c.dir - 1)) * (q.pos === 'ST' || q.pos[1] === 'W' ? 1.4 : 1) * clamp((104 - off) / 24, .7, 2.2)) q.run = 1.6 + this.R(); }
+          else { x = min(x, off - (q.pos === 'ST' ? .2 : .8)); if (du && o && o !== q && ab > 35 && this.ax(t, q.x) > off - 9 && this.R() < (.012 + .016 * du + .008 * men + .01 * (c.dir - 1)) * (q.pos === 'ST' || q.pos[1] === 'W' ? 1.4 : 1) * clamp((104 - off) / 24, .7, 2.2) * (this.t - (this.since || 0) < 9 ? (this.teams[1 - t].tac.pre === 2 ? 2.2 : 1.3) * (c.pre === 0 ? 1.5 : 1) : 1)) q.run = 1.6 + this.R(); }
           // look for a pocket of space to be found in
           if (q.run <= 0 && (q.jit -= .3) < 0) { q.jit = .9 + this.R() * .9; let best = -9; for (let i = 0; i < 5; i++) { const ox = i ? (this.R() - .5) * 13 : 0, oy = i ? (this.R() - .5) * 13 : 0, sx = clamp(x + ox, 3, off - .5), sy = clamp(y + oy, 2, 66); let n = 99; for (const z of all[D]) n = min(n, hypot(this.ax(t, z.x) - sx, this.ay(t, z.y) - sy)); const v = min(n, 9) * .22 - hypot(ox, oy) * .06 + threat(sx, sy) * 6; if (v > best) { best = v; q.ox = sx - x; q.oy = sy - y; } } }
           if (q.run <= 0) { x = min(x + q.ox, off - .5); y += q.oy; }
@@ -159,7 +159,7 @@ export class Match {
       let best = null, bd = q.sd < .2 ? 12 : 10; const own = this.ax(D, this.ball.x) < 40;
       for (const z of opp) if (!taken.has(z)) { const zx = this.ax(D, z.x), zy = this.ay(D, z.y), d = hypot((zx - q.zx) * 1.1, zy - q.zy) - (zx < 20 ? 3 : 0); if (d < bd) { bd = d; best = z; } }
       if (!best) continue; taken.add(best);
-      const zx = this.ax(D, best.x), zy = this.ay(D, best.y), g = hypot(zx, zy - MID), tight = 1.2 + (1 - q.e.mar) * 2.6 + (own ? 0 : 1.6), w = (own ? .72 : .5) + .25 * q.e.mar, mx = zx - zx / g * tight, my = zy - (zy - MID) / g * tight;
+      const zx = this.ax(D, best.x), zy = this.ay(D, best.y), g = hypot(zx, zy - MID), loose = [-.7, 0, 1][this.teams[D].tac.pre], tight = 1.2 + (1 - q.e.mar) * 2.6 + (own ? 0 : 1.6) + loose * .9, w = (own ? .72 : .5) - loose * .12 + .25 * q.e.mar, mx = zx - zx / g * tight, my = zy - (zy - MID) / g * tight;
       const x = q.zx + (mx - q.zx) * w, y = q.zy + (my - q.zy) * w; [q.tx, q.ty] = this.world(D, clamp(q.sd < .2 && best.run <= 0 ? max(x, q.zx - 3) : x, 1, 104), y);
       if (best.run > 0 && q.e.pos > this.R() * .55) { q.urg = 1; q.tx += best.vx * .5; q.ty += best.vy * .5; } else q.urg = max(q.urg, own ? .76 : .45);
     }

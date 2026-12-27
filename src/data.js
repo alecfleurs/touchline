@@ -35,9 +35,9 @@ export const TACTICS = [
 export const PLANS = {
   Balanced: { men: 2, pre: 1, lin: 1, tem: 1, wid: 1, dir: 1, foc: 1, tak: 1 },
   Possession: { men: 3, pre: 1, lin: 2, tem: 0, wid: 2, dir: 0, foc: 1, tak: 1 },
-  Counter: { men: 2, pre: 0, lin: 0, tem: 2, wid: 1, dir: 2, foc: 1, tak: 1 },
-  'High press': { men: 3, pre: 2, lin: 2, tem: 2, wid: 1, dir: 1, foc: 1, tak: 1 },
-  'Low block': { men: 1, pre: 0, lin: 0, tem: 1, wid: 1, dir: 1, foc: 1, tak: 1 },
+  Counter: { men: 2, pre: 0, lin: 1, tem: 1, wid: 2, dir: 1, foc: 1, tak: 1 },
+  'High press': { men: 2, pre: 2, lin: 1, tem: 2, wid: 1, dir: 1, foc: 1, tak: 1 },
+  'Low block': { men: 1, pre: 0, lin: 1, tem: 0, wid: 1, dir: 0, foc: 1, tak: 1 },
 };
 
 // How well a player used to one position fills another
