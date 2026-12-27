@@ -6,4 +6,4 @@ No build step: serve the folder and open `index.html`. `npm test` runs the check
 
 Idea by Aleksandar Cvetković. Built together by him and Claude (Anthropic). All clubs, players and sponsors are invented. Three.js is MIT licensed (see `lib/three-LICENSE`), the Saira fonts are under the SIL Open Font License.
 
-Player movement uses motion capture from the CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu, created with funding from NSF EIA-0196217), via the BVH conversion by B. Hahne. `tools/mocap` holds the scripts that baked `src/clips.js`.
+Players move by motion matching: `src/moves.js` holds five and a half minutes of real movement from the CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu, created with funding from NSF EIA-0196217), via the BVH conversion by B. Hahne. `tools/mocap/db.py` builds it, `src/plan.js` smooths the paths, `src/motion.js` picks and joins the movements and keeps standing feet still.

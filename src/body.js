@@ -93,6 +93,6 @@ export class Body {
     { const lip = shade(this.skin, -.38); g.strokeStyle = lip; g.lineWidth = 1.6; g.beginPath(); g.moveTo(cx - 7.5, Y(.645)); g.quadraticCurveTo(cx, Y(.652), cx + 7.5, Y(.645)); g.stroke(); g.strokeStyle = 'rgba(170,70,60,.35)'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(cx - 5, Y(.665)); g.quadraticCurveTo(cx, Y(.676), cx + 5, Y(.665)); g.stroke(); g.fillStyle = shade(this.skin, -.45) + '99'; g.fillRect(cx - 4, Y(.588), 2.4, 1.6); g.fillRect(cx + 1.6, Y(.588), 2.4, 1.6); } g.restore();
     this.tex.needsUpdate = true;
   }
-  // P: 15 local rotations and the hip height from motion.js
-  apply(P) { const b = this.bones; for (let i = 0; i < 15; i++) b[i].quaternion.set(P[i * 4], P[i * 4 + 1], P[i * 4 + 2], P[i * 4 + 3]); b[0].position.y = .93 + P[60]; }
+  // P: 15 local rotations and where the hips are, from motion.js
+  apply(P) { const b = this.bones; for (let i = 0; i < 15; i++) b[i].quaternion.set(P[i * 4], P[i * 4 + 1], P[i * 4 + 2], P[i * 4 + 3]); b[0].position.set(P[61] || 0, .93 + P[60], P[62] || 0); }
 }

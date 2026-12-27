@@ -81,7 +81,7 @@ export class Match {
   hurt(q) { if (q.inj || q.off || q.gk || this.opt.noInj) return; q.inj = 1; this.feel(q); this.note('injury', { team: q.team, who: q.name, pid: q.p.id }); const T = this.teams[q.team]; if ((!T.human || this.opt.auto) && T.subs + T.pend.length < 5) { const c = T.bench.filter(p => p.pos !== 'GK' && !T.pend.some(x => x.p === p)).sort((a, b) => rate(b, q.pos) - rate(a, q.pos))[0]; if (c) T.pend.push({ out: q, p: c }); } }
   // ---- one step -----------------------------------------------------------------------------
   step() {
-    if (this.over) return; this.t += DT; this.tick++; if (this.acts.length) this.acts = [];
+    if (this.over) return; this.t += DT; this.tick++; this.acts = [];      // always a new list, the picture keeps the old ones
     if (this.tick % 100 === 0) for (const q of this.players) this.feel(q);
     if (this.tick % 300 === 0) for (const T of this.teams) { this.coach(T); if (T.boost !== 1 && this.t > T.boostT + 300) { T.boost = 1; for (const q of this.side(T.i)) this.feel(q); } if (this.R() < .0016) { const L = this.side(T.i).filter(q => !q.gk).sort((a, b) => a.en - b.en); this.hurt(L[this.R() * this.R() * L.length | 0]); } }
     if (this.stop) this.dead();
@@ -104,7 +104,7 @@ export class Match {
       if (q.cd > 0) q.cd -= DT; if (q.stun > 0) { q.stun -= DT; q.vx *= .75; q.vy *= .75; q.x += q.vx * DT; q.y += q.vy * DT; continue; }
       // he follows his idea of where to be, not every new thought, and does not start walking for a step or two
       const gd = hypot(q.tx - q.gx, q.ty - q.gy), ga = q === this.owner || this.fly?.to === q || gd > 14 || this.stop ? 1 : q.team !== this.poss ? (q.urg > .7 ? .7 : .3) : q.urg > .9 ? .5 : q.urg > .65 ? .2 : .09; q.gx += (q.tx - q.gx) * ga; q.gy += (q.ty - q.gy) * ga;
-      const dx = q.gx - q.x, dy = q.gy - q.y, d = hypot(dx, dy), idle = q.vx * q.vx + q.vy * q.vy < .3 && q.urg < .65, want = d < (idle ? (q.team === this.poss ? 1.6 : .9) : .4) && !(this.stop && d > .4) ? 0 : min(q.vm * q.urg, d * (q.urg > .7 ? 1.6 : .55) + .3), k = d > .01 ? want / d : 0;
+      const dx = q.gx - q.x, dy = q.gy - q.y, d = hypot(dx, dy), idle = q.vx * q.vx + q.vy * q.vy < .3 && q.urg < .65, want = d < (idle ? (q.team === this.poss ? 1.6 : .9) : .4) && !(this.stop && d > .4) ? 0 : min(q.vm * q.urg, max(1.2, d * (q.urg > .7 ? 1.6 : .55) + .3)), k = d > .01 ? want / d : 0;
       let ex = dx * k - q.vx, ey = dy * k - q.vy; const e = hypot(ex, ey), sp = hypot(q.vx, q.vy), m = q.acc * DT * (sp > 4 ? 1.15 - sp * .035 : 1); if (e > m) { ex *= m / e; ey *= m / e; }
       q.vx += ex; q.vy += ey; q.x = clamp(q.x + q.vx * DT, -2, LEN + 2); q.y = clamp(q.y + q.vy * DT, -2, WID + 2);
       const v = q.vx * q.vx + q.vy * q.vy; q.s.dist += sqrt(v) * DT;
