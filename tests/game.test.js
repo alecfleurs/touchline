@@ -43,3 +43,8 @@ test('every shot can be seen again, and only after the viewer has seen it', asyn
   for (let i = 0; i < 60000 && !over; i++) { v.frame(ts += 33); assert.ok(v.shots.filter(r => r.seen).length <= v.shown.st[0].shots + v.shown.st[1].shots + 6); } assert.ok(over); assert.equal(v.shots.filter(r => r.seen).length, m.teams[0].st.shots + m.teams[1].st.shots); assert.equal(live_, m.score[0] + m.score[1]);
   const score = m.score.join(); for (const r of v.shots) { v.play(r); let n = 0; while (v.show && n++ < 2000) v.frame(ts += 33); assert.ok(!v.show, 'the replay ends'); } assert.equal(m.score.join(), score);
 });
+test('faces stay the same man, the table knows its last round, cups are counted, form survives a file', async () => {
+  const { face } = await import('../src/face.js'), K = { c1: '#1f49d6', c2: '#ffffff' }, bones = a => face({ id: 77, age: a }, K).match(/<ellipse cx="[\d.]+" cy="44"[^>]*>/g).join(); assert.equal(bones(18), bones(35)); assert.notEqual(face({ id: 1, age: 25 }, K), face({ id: 2, age: 25 }, K));
+  const W = g.newWorld(null); assert.equal(g.before(W), null); let was; for (let i = 0; i < 5; i++) { was = g.table(W); g.finish(W, 2, 1, W.xi.map(id => ({ id, min: 90, en: .8, g: 0, as: 0, r: 7 }))); assert.deepEqual(g.before(W), was); } const p = g.P(W, W.xi[4]); assert.deepEqual(p.fm, [7, 7, 7, 7, 7]); assert.equal(p.all.m, 5);
+  W.hist = [{ s: 2, d: 2, pl: 2, p: 30 }, { s: 1, d: 3, pl: 1, p: 40 }]; assert.deepEqual(g.trophies(W), { cups: [[], [], [], [1]], ups: [2] }); const N = g.intake(JSON.parse(JSON.stringify(W))); assert.deepEqual(g.P(N, p.id).fm, p.fm); assert.deepEqual(g.P(N, p.id).all, p.all);
+});

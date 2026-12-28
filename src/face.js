@@ -1,0 +1,29 @@
+// Drawn portraits and cups. The same man always has the same face, and he gets older with his age.
+import { ink } from './kit.js';
+const rng = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const SKIN = [['#f6d3b5', '#e2b08c'], ['#eebf98', '#d59c73'], ['#dda57a', '#c0855a'], ['#c08457', '#a0673f'], ['#8f5a37', '#734428'], ['#6a4029', '#50301e']], HAIR = ['#1d1714', '#2f221a', '#4a3020', '#6e4526', '#a8743a', '#d3a95c', '#9c3f1e'];
+// hair, seen from the front: the head is 40 wide, from y 18 to 70
+const CUT = [
+  'M21 36c-2-16 8-23 21-23s23 7 21 23c-2-7-5-11-9-13-8 3-19 3-25 0-4 3-6 7-8 13z',
+  'M20 40c-4-20 8-29 22-29s26 9 22 29c-2-5-3-10-5-13-7-2-10-5-14-5-7 0-17 3-20 5-3 3-4 8-5 13z',
+  'M21 34c0-13 9-19 21-19s21 6 21 19c-3-6-6-8-9-9-8-2-17-2-24 0-4 1-7 4-9 9z',
+  'M19 42c-6-22 7-33 23-33s29 11 23 33c0 6-1 10-3 12 0-12-3-21-7-27-9 4-20 4-27 0-4 6-6 15-6 27-2-3-3-7-3-12z',
+  'M31 24c-2-10 4-16 11-16s13 6 11 16c-7-3-15-3-22 0z',
+  'M17 34c-3-7 1-13 6-14 1-7 9-10 13-8 5-5 13-3 15 1 6-1 11 4 10 9 5 3 5 9 2 13-2-6-5-9-9-11-9 3-17 3-24 0-5 2-9 5-13 10z',
+  'M22 33c2-12 10-18 20-18 13 0 21 8 21 20-4-8-10-12-17-13-8 0-16 3-24 11z',
+  ''];
+export function face(p, c, s = 64) {
+  const r = rng((p.id * 2654435761 | 0) ^ 0x51f1), q = Array.from({ length: 14 }, r), one = (L, i) => L[Math.floor(q[i] * L.length)], tone = Math.min(5, Math.floor(q[0] * 6.4)), [sk, sh] = SKIN[tone], dark = tone > 2, old = p.age - 29 + q[1] * 4, cut = old > 4 && q[2] < .4 ? 7 : Math.floor(q[3] * 7.2) % 7, grey = p.age > 33, hair = grey ? '#8d8a86' : dark ? HAIR[Math.floor(q[4] * 2)] : one(HAIR, 4), wide = 19 + q[5] * 2.6, chin = 66 + q[6] * 5, beard = p.age < 20 ? 0 : one([0, 0, 0, 1, 1, 2, 3], 7), ey = 41 + q[8] * 2, gap = 8 + q[9] * 1.6, brow = 1.8 + q[10] * 1.6, nose = 50 + q[11] * 3, iris = dark ? '#3a2416' : one(['#3a2416', '#4c6a3a', '#3d6284', '#5b4026'], 12), smile = q[13] * 3, ear = 44;
+  const head = `M${42 - wide} 36c0-12 8-19 ${wide}-19s${wide} 7 ${wide} 19c0 14-3 ${chin - 46}-${wide * .52} ${chin - 41}-5 4-${wide * .96 - 0} 4-${wide * .96} 0C${42 - wide + 3} ${chin - 10} ${42 - wide} 50 ${42 - wide} 36z`, a = 'stroke="#22160f" stroke-linecap="round" fill="none"';
+  return `<svg class="face" width="${s}" height="${s}" viewBox="0 0 84 84" aria-hidden="true"><rect width="84" height="84" rx="14" fill="#cfe0d6"/><path d="M4 92c2-16 14-21 28-23h20c14 2 26 7 28 23z" fill="${c.c1}"/><path d="M29 69l13 11 13-11 4 2-17 15-17-15z" fill="${c.c2}"/><path d="M33 58h18v12c-4 7-14 7-18 0z" fill="${sh}"/><ellipse cx="${42 - wide}" cy="${ear}" rx="3.6" ry="5.6" fill="${sh}"/><ellipse cx="${42 + wide}" cy="${ear}" rx="3.6" ry="5.6" fill="${sh}"/><path d="${head}" fill="${sk}"/>
+    ${beard ? `<path d="M${42 - wide + 1} 47c1 ${beard === 1 ? 9 : 14} 6 ${chin - 50} ${wide - 1} ${chin - 46}s${wide - 2}-7 ${wide - 1}-${chin - 46}c-3 7-6 8-9 8-4-2-14-2-18 0-4 0-7-2-9-8z" fill="${hair}" opacity="${beard === 1 ? .26 : beard === 2 ? .8 : .95}"/>` : ''}
+    <path d="M${42 - gap - 4} ${ey - 6}q4-2.400 8-.4M${42 + gap - 4} ${ey - 6.4}q4-2 8 .4" stroke="${grey ? '#77736e' : hair}" stroke-width="${brow}" stroke-linecap="round" fill="none"/><ellipse cx="${42 - gap}" cy="${ey}" rx="3.700" ry="2.300" fill="#fff"/><ellipse cx="${42 + gap}" cy="${ey}" rx="3.700" ry="2.300" fill="#fff"/><circle cx="${42 - gap}" cy="${ey}" r="1.900" fill="${iris}"/><circle cx="${42 + gap}" cy="${ey}" r="1.900" fill="${iris}"/><path d="M42 ${ey + 2}c-1 4-3 6-3 ${nose - ey - 1} 2 1.800 4 1.800 6 0" stroke="${sh}" stroke-width="1.800" stroke-linecap="round" fill="none"/><path d="M${36 - smile / 2} ${nose + 6.5}q${6 + smile / 2} ${1.5 + smile} ${12 + smile} 0" stroke="${dark ? '#4a231a' : '#9a4a3c'}" stroke-width="2.200" stroke-linecap="round" fill="none"/>
+    ${old > 1 ? `<path d="M${42 - gap - 7} ${ey + 5}l3 1.500M${42 + gap + 7} ${ey + 5}l-3 1.500M36 28h12" ${a} stroke-width="1" opacity=".25"/>` : ''}<path d="${CUT[cut]}" fill="${hair}"/></svg>`;
+}
+// what stands in the cabinet: one cup for every division, a pennant for second place and promotion
+const METAL = [['#f2c230', '#b9860b'], ['#dfe6ea', '#93a1ab'], ['#d99a5b', '#9a5f28'], ['#b8cfc0', '#6d8d7a']];
+export function cup(d, s = 52, empty) {
+  const [a, b] = empty ? ['none', '#a9b4c2'] : METAL[d], body = ['M16 8h32v14c0 11-7 18-16 18S16 33 16 22z', 'M18 6h28l-3 22c-1 7-5 11-11 11s-10-4-11-11z', 'M15 12h34c0 14-6 25-17 25S15 26 15 12z', 'M20 10h24v13c0 9-5 14-12 14s-12-5-12-14z'][d], ears = ['M16 12H8c0 11 3 16 11 18M48 12h8c0 11-3 16-11 18', 'M19 12h-8c1 9 4 13 10 14M45 12h8c-1 9-4 13-10 14', '', 'M20 13h-7c0 7 3 10 8 11M44 13h7c0 7-3 10-8 11'][d];
+  return `<svg class="cup" width="${s}" height="${s}" viewBox="0 0 64 64" aria-hidden="true"><path d="${ears}" fill="none" stroke="${b}" stroke-width="3.500" ${empty ? 'stroke-dasharray="3 3"' : ''}/><path d="M28 38h8l1 10h-10z" fill="${a}" stroke="${b}" stroke-width="1.600"/><path d="${body}" fill="${a}" stroke="${b}" stroke-width="2" ${empty ? 'stroke-dasharray="3 3"' : ''}/>${empty ? '' : '<path d="M23 13c0 9 1 14 4 18" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".65"/>'}<path d="M20 48h24v4h4v6H16v-6h4z" fill="${empty ? 'none' : '#3b2a20'}" stroke="${empty ? b : '#22160f'}" stroke-width="1.400"/></svg>`;
+}
+export const pennant = (c, s = 46) => `<svg class="cup" width="${s}" height="${s}" viewBox="0 0 64 64" aria-hidden="true"><path d="M12 6h40" stroke="#8a6a3c" stroke-width="4" stroke-linecap="round"/><path d="M16 8h32L32 58z" fill="${c.c1}" stroke="#13203a" stroke-width="1.500"/><path d="M27 8h10l-5 30z" fill="${c.c2}"/><path d="M25 26l7-8 7 8M25 34l7-8 7 8" fill="none" stroke="${ink(c.c2)}" stroke-width="2.500"/></svg>`;
