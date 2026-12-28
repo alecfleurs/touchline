@@ -281,7 +281,7 @@ export class Match {
     const o = this.owner, D = 1 - o.team; o.held += DT; o.think -= DT;
     for (const q of this.players) {
       if (q.team !== D || q.off || q.stun > 0 || q.cd > 0 || o.gk) continue; const d = hypot(q.x - o.x, q.y - o.y); if (d > 1.5) continue;
-      if (this.R() * [1.35, 1, .8][this.teams[D].tac.tak] > .018 * (q.yellow ? .6 : 1) + .03 * q.e.agg * (q.yellow ? .5 : 1) + (o.held < .5 ? .015 : 0) + (o.vx * (q.x - o.x) + o.vy * (q.y - o.y) > 2 ? .05 : 0)) continue;
+      if (this.R() * [1.35, 1, .8][this.teams[D].tac.tak] * (this.opt.mm ? (o.think > 50 ? .3 : 1) * (this.def === 'press' && o.team !== undefined ? .3 : this.def === 'block' ? 2 : 1) : 1) > .018 * (q.yellow ? .6 : 1) + .03 * q.e.agg * (q.yellow ? .5 : 1) + (o.held < .5 ? .015 : 0) + (o.vx * (q.x - o.x) + o.vy * (q.y - o.y) > 2 ? .05 : 0)) continue;
       q.cd = 1.1; const behind = (q.x - o.x) * (o.team ? -1 : 1) < -.5, w = .44 + .62 * (q.e.tac - .5 * o.e.dri - .3 * o.e.tec - .2 * o.e.str) + (o.held < .4 ? .08 : 0) - (behind ? .1 : 0), r = this.R(), box = this.inBox(D, o.x, o.y);
       const fl = (.11 + .13 * q.e.agg + (behind ? .09 : 0) - .1 * q.e.tac + this.teams[D].tac.pre * .015 + (this.teams[D].tac.tak - 1) * .05 - (q.yellow ? .05 : 0)) * (box ? .3 : 1.1);
       if (r < w) { this.act(q, 'tackle'); this.act(o, 'trip'); this.teams[D].st.tackles++; q.s.tackles++; o.s.lost++; o.stun = .55; if (this.R() < .6) this.take(q); else { this.kick++; this.owner = null; this.fly = null; this.last = q; this.lastTeam = this.R() < .6 ? D : o.team; const a = this.R() * 2 * PI, v = 3 + this.R() * 5; this.ball.vx = cos(a) * v; this.ball.vy = sin(a) * v; } return; }
@@ -360,6 +360,7 @@ export class Match {
     const t = o.team, ax = this.ax(t, o.x), ay = this.ay(t, o.y), d = hypot(LEN - ax, ay - MID), q = xgAt(ax, ay), near = this.nearest(o); let z = log(q / (1 - q));
     z += (head ? -1 + (o.e.hea - .55) * 2 : ((d > 17 ? o.e.lon : o.e.fin) - .58) * 2.2) - (near < 1.6 ? .55 : near < 3 ? .25 : 0) - .33 + this.wx.xg; let bl = 0;
     if (!head) for (const s of this.players) if (s.team !== t && !s.off && !s.gk) { const u = this.ax(t, s.x) - ax, v = this.ay(t, s.y) - ay, k = u / max(1, LEN - ax); if (u > .4 && k < .95 && abs(v - (MID - ay) * k) < .8 + (1 - k) * .4) bl = min(.6, bl + .24); }
+    if (this.opt.mm && !head) { const k = this.players.find(q => q.gk && q.team !== t && !q.off), g = k ? hypot(k.x - o.x, k.y - o.y) : 99; if (g < 6) z -= (6 - g) * .3; else if (k && hypot(this.ax(t, k.x) - LEN, k.y - MID) > 9) z += .5; if (this.def === 'block') bl = min(.72, bl + .34); else if (this.def === 'mark') { bl *= .6; z += .2; } else if (this.def === 'press') z += near < 2.2 ? -.7 : .25; }      // only the match of big moments: a keeper who comes out narrows the goal
     o.bl = bl; return sig(z) * (1 - bl * .75);
   }
   shoot(o, head, mode) {

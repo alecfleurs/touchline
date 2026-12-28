@@ -1,0 +1,7 @@
+// node tools/scenes.js <first seed> <seconds> <out.json>: collects situations worth a decision from engine matches, for src/scenes.js
+import { writeFileSync } from 'node:fs'; import { Match } from '../src/sim.js'; import { sheet, makeSquad } from '../src/data.js'; import { seek } from '../src/mm.js';
+const [a, sec, out] = [+process.argv[2], +process.argv[3], process.argv[4]], T0 = Date.now(), L = [], r2 = v => Math.round(v * 100) / 100;
+const snap = m => ({ p: [...m.players.flatMap(q => [r2(q.x), r2(q.y)]), r2(m.ball.x), r2(m.ball.y), r2(m.ball.z)], own: m.owner ? m.players.indexOf(m.owner) : -1, k: m.kick, acts: m.acts.map(x => [...x]) });
+for (let s = a; Date.now() - T0 < sec * 1000; s++) { const pl = ['Balanced', 'Possession', 'Counter', 'High press', 'Low block'], mk = (n, k) => sheet({ name: n, form: '4-3-3', plan: pl[(s * 7 + k) % 5], level: 11 }, k, { squad: makeSquad(11, k), set: { human: 1 } }), m = new Match(mk('a', s * 2 + 1), mk('b', s * 2 + 2), s, { neutral: 1, noInj: 1, mm: 1, wx: { xg: .5 } }), q = seek(m, 0, snap, s * 101 + 7); if (!q) continue;
+  const z = q.m; L.push({ F: q.F, q: z.players.map(q => [q.x, q.y, q.vx, q.vy, q.gx, q.gy, q.tx, q.ty, q.urg, q.run].map(r2)), o: z.players.indexOf(z.owner), from: z.owner.from ? z.players.indexOf(z.owner.from) : -1, b: q.opts.map(x => x.k)[q.opts.reduce((b, x, i, A) => x.v > A[b].v ? i : b, 0)], g: r2(Math.hypot(105 - z.owner.x, z.owner.y - 34)) }); writeFileSync(out, JSON.stringify(L)); }
+console.log(out, L.length);
