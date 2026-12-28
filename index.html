@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Touchline</title>
-<meta name="claude:search" content="Touchline is a football manager for phones and tablets held sideways. Formation, style, instructions, player duties, training, tired legs, injuries, bans and substitutions decide the result, and the game shows how much each of them counted. Matches are seen from above: shapes and passes between chances, the real move at every chance. Four divisions, promotion and relegation, buying and selling players.">
+<meta name="claude:search" content="Touchline is a football manager for phones and tablets, upright or sideways. Formation, style, instructions, player duties, training, tired legs, injuries, bans and substitutions decide the result, and the game shows how much each of them counted. Matches are seen from above: shapes and passes between chances, the real move at every chance. Four divisions, promotion and relegation, buying and selling players.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#ffffff"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="stylesheet" href="style.css"></head>
 <body>
@@ -12,7 +12,7 @@
   <div id="low"><button id="tl" data-a="panel" data-v="info" aria-label="Who has the upper hand, with goals, cards, injuries and substitutions"><canvas id="mom"></canvas></button></div>
   <div id="brk" hidden></div><section id="panel" hidden></section></div>
 <section id="splash" aria-label="Start" hidden></section>
-<button id="turn"><svg viewBox="0 0 64 64" width="96"><rect x="21" y="6" width="22" height="40" rx="4"/><path d="M12 40c2 10 10 16 20 16M12 40l-5 6M12 40l7 4"/></svg><b>Turn your phone sideways</b></button>
+<section id="turn" hidden><svg viewBox="0 0 64 64" width="84" aria-hidden="true"><rect x="21" y="6" width="22" height="40" rx="4"/><path d="M12 40c2 10 10 16 20 16M12 40l-5 6M12 40l7 4"/></svg><b id="turnt"></b><button class="go" data-a="turn" id="turnb"></button><button class="sec" data-a="follow">Play it as I hold it</button></section>
 <dialog id="dlg"></dialog><p id="toast" role="status" hidden></p>
 <script type="module" src="src/ui.js"></script>
 </body></html>

@@ -18,7 +18,7 @@ export function xgAt(ax, ay) {
   return min(.62, sig(-2.66 + 4.2 * th - .081 * hypot(dx, dy)));
 }
 
-export const RISK = .55;      // below this a man's legs can give way
+export const RISK = .62;      // below this a man's legs can give way
 export const HOME = 1.025;
 export class Match {
   constructor(home, away, seed = 1, opt = {}) {
@@ -44,7 +44,7 @@ export class Match {
   place(q) { const S = FORMATIONS[this.teams[q.team].form][q.slot]; q.pos = S.pos; q.sd = S.d; q.sy = S.y; q.gk = S.pos === 'GK'; this.feel(q); }
   // Attributes as they are right now: 0..1, lowered by tiredness and a strange position
   feel(q) {
-    const f = fit(q.p, q.pos) * (this.opt.merit ? .76 + .24 * q.en : .84 + .16 * q.en) * (q.p.mul || 1) * this.teams[q.team].boost * this.teams[q.team].lift * this.teams[q.team].edge * (q.inj ? .6 : 1) * (q.team === 0 && !this.opt.neutral ? this.opt.merit ? HOME : 1.045 : 1);
+    const f = fit(q.p, q.pos) * (this.opt.merit ? .69 + .31 * q.en : .84 + .16 * q.en) * (q.p.mul || 1) * this.teams[q.team].boost * this.teams[q.team].lift * this.teams[q.team].edge * (q.inj ? .6 : 1) * (q.team === 0 && !this.opt.neutral ? this.opt.merit ? HOME : 1.045 : 1);
     for (const k of KEYS) q.e[k] = q.p.a[k] / 20 * f;
     q.vm = (6.9 + 2.3 * min(20, q.p.a.pac * this.teams[q.team].lift) / 20) * (.88 + .12 * q.en) * (q.inj ? .6 : 1) * this.wx.run; q.acc = 3.4 + 2.2 * q.p.a.pac / 20;
   }
@@ -89,7 +89,7 @@ export class Match {
   step() {
     if (this.over) return; this.t += DT; this.tick++; this.acts = [];      // always a new list, the picture keeps the old ones
     if (this.tick % 100 === 0) for (const q of this.players) this.feel(q);
-    if (this.tick % 300 === 0) for (const T of this.teams) { this.coach(T); if (T.boost !== 1 && this.t > T.boostT + 300) { T.boost = 1; for (const q of this.side(T.i)) this.feel(q); } if (this.opt.merit) { for (const q of this.side(T.i)) if (!q.gk && !q.inj && q.en < RISK && this.R() < (RISK - q.en) * .008) { this.hurt(q); break; } } else if (this.R() < .0016) { const L = this.side(T.i).filter(q => !q.gk).sort((a, b) => a.en - b.en); this.hurt(L[this.R() * this.R() * L.length | 0]); } }
+    if (this.tick % 300 === 0) for (const T of this.teams) { this.coach(T); if (T.boost !== 1 && this.t > T.boostT + 300) { T.boost = 1; for (const q of this.side(T.i)) this.feel(q); } if (this.opt.merit) { for (const q of this.side(T.i)) if (!q.gk && !q.inj && q.en < RISK && this.R() < (RISK - q.en) * .03) { this.hurt(q); break; } } else if (this.R() < .0016) { const L = this.side(T.i).filter(q => !q.gk).sort((a, b) => a.en - b.en); this.hurt(L[this.R() * this.R() * L.length | 0]); } }
     if (this.stop) this.dead();
     else { this.teams[this.poss].st.poss += DT; if (this.owner) { this.lanes(); this.carry(); } else this.roll(); }
     if (!this.stop && this.tick % 3 === 0) this.shape();

@@ -33,7 +33,7 @@ export const EDGE = { k: .044, max: .2 };
 const EVEN = { pass: .006, '4-1-2-1-2': .006 }, own = s => (EVEN[s.style] || 0) + (EVEN[s.form] || 0);      // measured: these two win a little less often than the others
 export const edge = (a, b) => 1 + own(a) - own(b) + clamp(suit(a, b).sum * EDGE.k / 2, -EDGE.max / 2, EDGE.max / 2);
 // practice: how well a side knows its style and its formation, 0 to 100. Rivals know theirs better in the higher divisions.
-export const BASEKNOW = [82, 75, 68, 60], drill = (know, s) => know ? ((know[s.style] ?? 40) + (know[s.form] ?? 40)) / 2 : 60, skill = k => (k - 60) * .0009, EFFORT = [-.022, 0, .022], LEGS = [.78, 1, 1.28], TIRE = 1.45;
+export const BASEKNOW = [82, 75, 68, 60], drill = (know, s) => know ? ((know[s.style] ?? 40) + (know[s.form] ?? 40)) / 2 : 60, skill = k => (k - 60) * .0009, EFFORT = [-.022, 0, .022], LEGS = [.78, 1, 1.28], TIRE = .95;
 export const tacOf = s => { const T = STYLES[s.style].tac; return { ...T, men: s.men + 1, lin: s.line, foc: [.7, 1, 1.3][s.way], pre: clamp(T.pre + ((s.eff ?? 1) - 1), 0, 2), tak: s.tak ?? 1 }; };
 // S: the two plans; S.know: what each side has practised; S.duty: our own duties by formation; S.own: our side
 export function apply(m, S) {
@@ -44,7 +44,7 @@ export function newMatch(a, b, S, seed, opt) { const m = new Match(a, b, seed, {
 // What speaks for us and against us right now, in percent of playing strength. The same numbers the engine works with.
 export function factors(m, S, us) {
   const avg = (t, f) => { const L = m.side(t); return L.reduce((s, q) => s + f(q), 0) / L.length; }, lv = [0, 1].map(t => avg(t, q => rate(q.p, q.pos))), a = lv[us], b = lv[1 - us], T = m.teams, d = (f) => (f(us) - f(1 - us)) * 100, n = m.side(us).length - m.side(1 - us).length;
-  return [['Players', (a / b - 1) * 100 + d(t => T[t].lift)], ['Plan', d(t => edge(S[t], S[1 - t]))], ['Practice', d(t => skill(S.know?.[t] ?? 60))], ['Legs', d(t => .24 * avg(t, q => q.gk ? 1 : q.en))], ['Effort', d(t => EFFORT[S[t].eff ?? 1])], ['Home ground', (us ? -1 : 1) * (HOME - 1) * 100], ['Difficulty', d(t => S.bonus?.[t] || 0)], ['Men on the pitch', n * 8]].filter(([k, v]) => Math.abs(v) >= .25 || k === 'Players' || k === 'Plan' || k === 'Legs').map(([k, v]) => ({ k, v }));
+  return [['Players', (a / b - 1) * 100 + d(t => T[t].lift)], ['Plan', d(t => edge(S[t], S[1 - t]))], ['Practice', d(t => skill(S.know?.[t] ?? 60))], ['Legs', d(t => .31 * avg(t, q => q.gk ? 1 : q.en))], ['Effort', d(t => EFFORT[S[t].eff ?? 1])], ['Home ground', (us ? -1 : 1) * (HOME - 1) * 100], ['Difficulty', d(t => S.bonus?.[t] || 0)], ['Men on the pitch', n * 8]].filter(([k, v]) => Math.abs(v) >= .25 || k === 'Players' || k === 'Plan' || k === 'Legs').map(([k, v]) => ({ k, v }));
 }
 // the other bench: the better the division, the more often they find the answer
 export function answer(them, us, keepForm = R() < .4) { let best = them, bs = -99; for (const form of keepForm ? [them.form] : FORMS) for (const style of Object.keys(STYLES)) for (const line of [0, 1, 2]) { const s = { ...them, form, style, line }, v = suit(s, us).sum + R() * 3; if (v > bs) { bs = v; best = s; } } return best; }
@@ -53,7 +53,7 @@ export function answer(them, us, keepForm = R() < .4) { let best = them, bs = -9
 const man = p => ({ ...p, mul: 1, en0: Math.max(.3, (p.con ?? 93) / 100) });
 export const me = W => W.clubs[0], P = (W, i) => W.sq.find(p => p.id === i), ready = p => !p.inj && !p.ban;
 // what a man is worth today in a place: tired legs count
-export const today = (p, pos = p.pos) => rate(p, pos) * (.76 + .24 * (p.con ?? 100) / 100);
+export const today = (p, pos = p.pos) => rate(p, pos) * (.69 + .31 * (p.con ?? 100) / 100);
 export function bestXi(W, form = W.set.form) { const free = W.sq.filter(ready), sq = (free.length >= 11 ? free : W.sq).map(p => ({ ...p, a: Object.fromEntries(Object.entries(p.a).map(([k, v]) => [k, v * (.7 + .3 * p.con / 100)])) })); W.xi = pick(sq, form).xi.map(p => p.id); }
 // whoever cannot play leaves the eleven, the best free man for his place comes in. Returns the names.
 export function tidy(W) {
@@ -103,9 +103,9 @@ export function finish(W, us, them, L = []) {
   const f = W.fix[W.round], my = f.find(f => f.includes(0)), out = []; for (const [a, b] of f) { let x, y; if (a === 0 || b === 0) [x, y] = a === 0 ? [us, them] : [them, us]; else { const d = clamp((W.clubs[a].lv - W.clubs[b].lv) * .3 + .1, -1, 1); x = poi(1.4 * Math.exp(d)); y = poi(1.3 * Math.exp(-d)); } book(W, a, b, x, y); out.push([a, b, x, y]); }
   const k = us > them ? 0 : us === them ? 1 : 2, pay = PRIZE[me(W).div][k] * 1000, cost = wages(W), up = [], news = []; W.money += pay - cost; W.res.push(out); W.round++; W.last = W.clubs[my[0] === 0 ? my[1] : my[0]].name; if (!k) W.won++; const played = new Map(L.map(q => [q.id, q]));
   for (const p of W.sq) {
-    const q = played.get(p.id); if (!q) { if (p.ban) p.ban--; } if (q) { p.con = Math.round(q.en * 100); p.s.m++; p.s.g += q.g; p.s.as += q.as; if (q.inj) { p.inj = 1 + Math.round(clamp((.62 - q.en) * 8, 0, 3)) + (R() < .4); news.push(`${p.name} is injured for ${p.inj} round${p.inj > 1 ? 's' : ''}`); } if (q.red) { p.ban = 1; news.push(`${p.name} is banned for the next match`); } else if (q.yellow && ++p.yc % 4 === 0) { p.ban = 1; news.push(`${p.name} has four yellow cards and misses the next match`); } } else if (p.inj) p.inj--;
+    const q = played.get(p.id); if (!q) { if (p.ban) p.ban--; } if (q) { p.con = Math.round(q.en * 100); p.s.m++; p.s.g += q.g; p.s.as += q.as; if (q.inj) { p.inj = 1 + Math.round(clamp((.7 - q.en) * 10, 0, 3)) + (R() < .4); news.push(`${p.name} is injured for ${p.inj} round${p.inj > 1 ? 's' : ''}`); } if (q.red) { p.ban = 1; news.push(`${p.name} is banned for the next match`); } else if (q.yellow && ++p.yc % 4 === 0) { p.ban = 1; news.push(`${p.name} has four yellow cards and misses the next match`); } } else if (p.inj) p.inj--;
     // a week passes: legs come back, and men grow by playing and training
-    p.con = Math.round(p.con + (100 - p.con) * ((W.train === 'rest' ? .86 : .66) + (p.a.sta - 10) * .008)); const g = AGE(p.age); p.xp += g ? ((q ? q.min / 90 : 0) * 18 + (p.inj ? 0 : W.train === "att" || W.train === "def" ? 18 : 5)) * g : -Math.max(0, p.age - 30) * 4;
+    p.con = Math.round(p.con + (100 - p.con) * ((W.train === 'rest' ? .85 : .55) + (p.a.sta - 10) * .008)); const g = AGE(p.age); p.xp += g ? ((q ? q.min / 90 : 0) * 18 + (p.inj ? 0 : W.train === "att" || W.train === "def" ? 18 : 5)) * g : -Math.max(0, p.age - 30) * 4;
     while (p.xp >= 100) { p.xp -= 100; change(p, 1, W.train); up.push(p.id); } while (p.xp <= -100) { p.xp += 100; change(p, -1); }
   }
   const t = W.train === 'team' ? 2.2 : 1; for (const x of Object.keys(W.know)) W.know[x] = Math.round(x === W.set.form || x === W.set.style ? W.know[x] + (100 - W.know[x]) * .1 * t : Math.max(35, W.know[x] - (t > 1 ? 0 : 1))); if (W.round % 3 === 0) market(W);
