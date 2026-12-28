@@ -26,7 +26,7 @@ export class Match {
     this.ball = { x: LEN / 2, y: MID, z: 0, vx: 0, vy: 0, vz: 0 }; this.fly = null; this.stop = 0; this.poss = 0; this.lastTeam = 0;
     this.teams = [home, away].map((s, i) => ({
       i, name: s.name, form: s.form, tac: { ...BASE, ...s.tac }, tire: s.tire || 1, won: -99, waste: 0, roles: s.roles || {}, boost: 1, boostT: 0, duty: [...s.duty], bench: s.bench.map(p => p), subs: 0, human: !!s.human, used: [], pend: [],
-      st: { shots: 0, on: 0, xg: 0, pass: 0, passOk: 0, tackles: 0, inter: 0, fouls: 0, yellow: 0, red: 0, corners: 0, offside: 0, poss: 0, cross: 0, dribbles: 0, saves: 0, final: 0 }, line: 30, men: s.tac.men,
+      st: { shots: 0, on: 0, xg: 0, pass: 0, passOk: 0, tackles: 0, inter: 0, fouls: 0, yellow: 0, red: 0, corners: 0, offside: 0, poss: 0, cross: 0, dribbles: 0, saves: 0, final: 0 }, line: 30, guard: s.guard ?? null, late: s.late ?? 0, lanes: null, men: s.tac.men,
     }));
     this.teams.forEach((T, i) => [home, away][i].xi.forEach((p, k) => this.players.push(this.make(p, i, k))));
     this.kickoff(0); for (const p of this.players) { p.x = p.tx; p.y = p.ty; }
@@ -69,7 +69,7 @@ export class Match {
   }
   coach(T) {   // the computer's bench: tired legs after the hour, and a change of mood late on
     const t = T.i, m = this.t / 60, lead = this.score[t] - this.score[1 - t];
-    if (!T.human) T.tac.men = clamp(T.men + (m > 60 && lead < 0 ? 1 : 0) + (m > 78 && lead < 0 ? 1 : 0) - (m > 75 && lead > 0 ? 1 : 0) - (this.side(t).length < 11 && lead >= 0 ? 1 : 0), 0, 4);
+    if (!T.human) T.tac.men = clamp(T.men + (m > 65 && lead <= 0 ? T.late : 0) + (m > 60 && lead < 0 ? 1 : 0) + (m > 78 && lead < 0 ? 1 : 0) - (m > 75 && lead > 0 ? 1 : 0) - (this.side(t).length < 11 && lead >= 0 ? 1 : 0), 0, 4);
     if (!T.human && m > 82) T.tac.tim = lead > 0 ? 2 : 0; if (!T.human && m > 70 && lead < 0) T.tac.sho = 2;
     if (T.human && !this.opt.auto || m < 58 || T.subs + T.pend.length >= 5) return;
     if (T.subs + T.pend.length > (m - 55) / 6) return;
@@ -87,7 +87,7 @@ export class Match {
     if (this.tick % 100 === 0) for (const q of this.players) this.feel(q);
     if (this.tick % 300 === 0) for (const T of this.teams) { this.coach(T); if (T.boost !== 1 && this.t > T.boostT + 300) { T.boost = 1; for (const q of this.side(T.i)) this.feel(q); } if (this.R() < .0016) { const L = this.side(T.i).filter(q => !q.gk).sort((a, b) => a.en - b.en); this.hurt(L[this.R() * this.R() * L.length | 0]); } }
     if (this.stop) this.dead();
-    else { this.teams[this.poss].st.poss += DT; if (this.owner) this.carry(); else this.roll(); }
+    else { this.teams[this.poss].st.poss += DT; if (this.owner) { this.lanes(); this.carry(); } else this.roll(); }
     if (!this.stop && this.tick % 3 === 0) this.shape();
     this.move();
     const end = this.half * 2700; if (this.t >= end + this.addT() && !this.fly?.shot && !(this.stop && this.set.kind === 'pen') && (this.stop || this.ballDull())) this.whistle();
@@ -132,11 +132,11 @@ export class Match {
     for (const T of this.teams) {
       const t = T.i, att = t === A, c = T.tac, ab = this.ax(t, bx), yb = this.ay(t, by), men = c.men - 2;
       const L = att ? clamp(9 + .5 * ab + men * 2.2 + (c.lin - 1) * 2.5, 12, 62) : clamp(4.5 + .5 * ab + men * 1.6 + (c.lin - 1) * 4.5, 8, 57); T.line += clamp(L - T.line, -1.5, 1.1);
-      const len = att ? 39 + men * 2 + (c.dir - 1) * 3 : 30 + (c.lin === 2 ? 1 : 0) - (c.pre === 0 ? 5 : 0), wide = att ? 58 + (c.wid - 1) * 4 : (43 + (c.wid - 1) * 1.5) * clamp(.62 + ab / 110, .72, 1) * (c.pre === 0 ? .93 : c.pre === 2 ? 1.05 : 1), sh = att ? .22 : .5;
+      const len = att ? 39 + men * 2 + (c.dir - 1) * 3 : 30 + (c.lin === 2 ? 1 : 0) - (c.pre === 0 ? 5 : 0), gd = T.guard, wide = att ? 58 + (c.wid - 1) * 4 : (43 + (c.wid - 1) * 1.5 + (gd === 'middle' ? -6 : 0)) * clamp(.62 + ab / 110, .72, 1) * (c.pre === 0 ? .93 : c.pre === 2 ? 1.05 : 1), sh = att ? .22 : .5;
       for (const q of all[t]) {
         if (q === o) continue; if (q.stun > 0) continue;
         if (q.gk) { this.keeperSpot(q, b); continue; }
-        const du = T.duty[q.slot]; let x = T.line + q.sd * len + (att ? (du - DUTY[q.pos]) * 6 + (du === 2 ? men * 1.5 : 0) : (du - DUTY[q.pos]) * 2.5), y = MID + (q.sy - .5) * wide + (yb - MID) * sh;
+        const du = T.duty[q.slot]; let x = T.line + q.sd * len + (att ? (du - DUTY[q.pos]) * 6 + (du === 2 ? men * 1.5 : 0) : (du - DUTY[q.pos]) * 2.5), y = MID + (q.sy - .5) * wide + (yb - MID) * sh + (!att && ab < 60 ? (gd === 'left' ? 4 : gd === 'right' ? -4 : 0) : 0);
         if (att && (q.pos === 'LB' || q.pos === 'RB') && (ab > 45 || c.ful === 2 && ab > 34)) x += max(0, 6 + du * 5 + men * 3 + (c.ful - 1) * 9) * min(1, (ab - 34) / 30);
         if (att && (q.pos === 'ST' || q.pos[1] === 'W') && ab > 72) y += (MID - y) * (q.pos === 'ST' ? .3 : abs(yb - MID) > 12 && (yb - MID) * (y - MID) < 0 ? .55 : 0);
         if (att && (q.pos[1] === 'M') && ab > 80 && du) x = max(x, 82 + du * 5);
@@ -268,6 +268,7 @@ export class Match {
   offside(q) { this.teams[q.team].st.offside++; this.note('offside', { team: q.team, who: q.name }); if (this.fly?.pass) this.fly.by.s.lost++; this.dead0('free', 1 - q.team, clamp(q.x, 2, LEN - 2), clamp(q.y, 2, 66), 14); }
 
   // ---- on the ball ------------------------------------------------------------------------------
+  lanes() { const o = this.owner, t = o.team, a = this.ax(t, o.x); if (a > 68 && (this.lan?.[0] !== t || this.lan[2] < this.teams[t].won)) { const y = this.ay(t, o.y), k = y < 21 ? 'left' : y > 47 ? 'right' : 'middle'; this.lan = [t, k, this.t]; const L = this.teams[t].lanes ??= { left: 0, middle: 0, right: 0 }; L[k]++; } }
   carry() {
     const o = this.owner, D = 1 - o.team; o.held += DT; o.think -= DT;
     for (const q of this.players) {
@@ -356,11 +357,11 @@ export class Match {
   shoot(o, head, mode) {
     const t = o.team, b = this.ball, k = this.side(1 - t).find(q => q.gk), S = this.teams[t].st, R = this.R; let xg = mode === 'pen' ? .77 : mode === 'free' ? .05 + (o.e.lon - .5) * .08 : this.shotXg(o, head); const bl = mode === 'pen' ? 0 : mode === 'free' ? .25 : head ? .1 : o.bl;
     const [gx] = this.world(t, LEN, MID), d = hypot(gx - b.x, MID - b.y), gkf = k ? 1 + (.72 - k.e.gk) * .95 : 2.2, p = clamp(xg / (1 - bl * .75) * gkf, .003, .93);
-    S.shots++; o.s.shots++; S.xg += xg; if (o.from && this.t - o.fromT < 12) o.from.s.key++;
+    const T0won = this.teams[t].won; S.shots++; o.s.shots++; S.xg += xg; if (o.from && this.t - o.fromT < 12) o.from.s.key++;
     let res, y, z = R() * 1.8 + .2; const r = R();
     if (R() < bl) res = 'block'; else if (r < p) { res = 'goal'; y = MID + (R() < .5 ? -1 : 1) * (1 + R() * 2.4); } else if (R() < (mode === 'pen' ? .75 : head ? .36 : .36)) { res = 'save'; y = MID + (R() - .5) * 6; } else if (R() < .07) { res = 'post'; y = MID + (R() < .5 ? -POST : POST); } else { res = 'wide'; y = MID + (R() < .5 ? -1 : 1) * (POST + .4 + R() * R() * 9); if (R() < .4) { y = MID + (R() - .5) * 8; z = 2.8 + R() * 3; } }
     if (res === 'goal' || res === 'save') S.on++;
-    const ev = this.note('shot', { team: t, who: o.name, xg, res, head, mode, x: this.ax(t, b.x), y: this.ay(t, b.y), pid: o.p.id }); if (o.from && this.t - o.fromT < 12) ev.assist = o.from.name;
+    const ev = this.note('shot', { team: t, who: o.name, xg, res, head, mode, x: this.ax(t, b.x), y: this.ay(t, b.y), pid: o.p.id, by: this.set && this.t - (this.restT ?? -99) < 11 && this.set.t === t ? this.set.kind : '', since: this.t - T0won, legs: this.side(1 - t).reduce((s, q) => s + (q.gk ? 0 : q.en), 0) / max(1, this.side(1 - t).length - 1), men: this.side(t).length - this.side(1 - t).length, lane: this.lan?.[0] === t ? this.lan[1] : '' }); if (o.from && this.t - o.fromT < 12) ev.assist = o.from.name;
     const sp = head ? 15 : mode === 'pen' ? 25 : 22 + R() * 6; let D = d; if (res === 'block') { D = min(d * .5, 2 + R() * 3); y = b.y + (MID - b.y) * D / d + (R() - .5); }
     let X = res === 'block' ? b.x + (gx - b.x) * D / d : gx, dv = null;
     if (k && !k.dv && res !== 'block') {      // the ball passes him a little in front of his body; what he cannot reach he does not save
@@ -404,7 +405,7 @@ export class Match {
     const S = this.side(t), out = S.filter(q => !q.gk), by = (fn) => [...out].sort((a, b) => fn(b) - fn(a))[0], close = q => -hypot(q.x - x, q.y - y);
     const k = kind === 'goalkick' ? S.find(q => q.gk) || out[0] : kind === 'corner' ? by(q => q.e.cro) : kind === 'pen' ? by(q => q.e.fin + q.e.dec * .3) : kind === 'kickoff' ? by(q => q.sd) : kind === 'free' && this.ax(t, x) > 62 ? by(q => (abs(y - MID) < 18 ? q.e.lon : q.e.cro) + close(q) * .002) : by(q => close(q) - (kind === 'throw' && abs((q.sy - .5) * 2) < .5 ? 6 : 0) - (q.sd === 0 && this.ax(t, x) > 60 ? 15 : 0));
     const job = this.teams[t].roles[kind === 'corner' ? 'cor' : kind === 'pen' ? 'pen' : kind === 'free' && this.ax(t, x) > 62 ? 'fk' : ''], man = job && out.find(q => q.p.id === job);
-    this.set = { kind, t, x, y, by: man || k, all: wait }; this.doSubs(); this.setSpots();
+    this.set = { kind, t, x, y, by: man || k, all: wait }; if (kind === 'free' && this.ax(t, x) > 76 && abs(y - MID) < 15 && wait > 30) this.note('spot', { team: t }); this.doSubs(); this.setSpots();
   }
   setSpots() {
     const { kind, t, x, y, by } = this.set, R = this.R; this.offs = LEN;
@@ -426,10 +427,10 @@ export class Match {
   dead() {
     const s = this.set, q = s.by, b = this.ball; this.stop -= DT; if (s.kind === 'kickoff' && this.stop < s.all - 6) { b.x = LEN / 2; b.y = MID; }
     if (this.stop > 0.05) return; if (hypot(q.x - s.x, q.y - s.y) > 2.2 && this.stop > -9) { q.tx = s.x; q.ty = s.y; q.urg = .85; this.stop = min(this.stop, -.001); this.stop = this.stop - DT; if (this.stop > -9) return; }
-    this.stop = 0; q.x = s.x; q.y = s.y; q.vx = q.vy = 0; q.dv = null; q.hands = false; b.x = clamp(s.x, .05, LEN - .05); b.y = clamp(s.y, .05, WID - .05); q.from = null; const t = s.t, ax = this.ax(t, s.x), R = this.R; this.poss = this.lastTeam = t; this.last = q; this.offs = max(...this.side(1 - t).map(z => z.gk ? 0 : this.ax(t, z.x)), LEN / 2);
+    this.stop = 0; this.restT = this.t; q.x = s.x; q.y = s.y; q.vx = q.vy = 0; q.dv = null; q.hands = false; b.x = clamp(s.x, .05, LEN - .05); b.y = clamp(s.y, .05, WID - .05); q.from = null; const t = s.t, ax = this.ax(t, s.x), R = this.R; this.poss = this.lastTeam = t; this.last = q; this.offs = max(...this.side(1 - t).map(z => z.gk ? 0 : this.ax(t, z.x)), LEN / 2);
     if (s.kind === 'pen') { this.owner = q; return this.shoot(q, false, 'pen'); }
-    if (s.kind === 'free' && ax > 74 && abs(s.y - MID) < 17 && R() < .3 + q.e.lon * .5) { this.owner = q; return this.shoot(q, false, 'free'); }
-    if (s.kind === 'corner' || s.kind === 'free' && ax > 70 && abs(s.y - MID) >= 15) { const c = this.side(t).filter(z => z !== q && !z.gk && this.ax(t, z.x) > 88).sort((a, b) => b.e.hea + this.nearest(b) * .05 - a.e.hea - this.nearest(a) * .05), m = c[R() * R() * c.length | 0] || q, [x, y] = m === q ? this.world(t, 96, MID) : [m.x + (t ? -1 : 1) * R() * 2, m.y + (R() - .5) * 2]; this.free = s.kind === 'corner'; this.owner = q; this.pass(q, m, x, y, true); return; }
+    if (s.kind === 'free' && ax > 74 && abs(s.y - MID) < 17 && (s.order ? s.order === 'shoot' : R() < .3 + q.e.lon * .5)) { this.owner = q; return this.shoot(q, false, 'free'); }
+    if (s.kind === 'corner' || s.kind === 'free' && ax > 70 && (abs(s.y - MID) >= 15 || s.order === 'cross')) { const c = this.side(t).filter(z => z !== q && !z.gk && this.ax(t, z.x) > 88).sort((a, b) => b.e.hea + this.nearest(b) * .05 - a.e.hea - this.nearest(a) * .05), m = c[R() * R() * c.length | 0] || q, [x, y] = m === q ? this.world(t, 96, MID) : [m.x + (t ? -1 : 1) * R() * 2, m.y + (R() - .5) * 2]; this.free = s.kind === 'corner'; this.owner = q; this.pass(q, m, x, y, true); return; }
     this.owner = q; q.held = 0; q.think = 0; if (s.kind === 'throw') { const m = this.side(t).filter(z => z !== q && !z.gk && hypot(z.x - q.x, z.y - q.y) < 24).sort((a, b) => this.nearest(b) * 1 + this.ax(t, b.x) * .05 - this.nearest(a) - this.ax(t, a.x) * .05)[0]; if (m) { this.free = true; this.pass(q, m, m.x + m.vx * .5, m.y + m.vy * .5, false, .6); } return; }
     if (s.kind === 'kickoff') { const m = this.side(t).filter(z => z !== q && !z.gk && z.sd > .25).sort((a, b) => hypot(a.x - q.x, a.y - q.y) - hypot(b.x - q.x, b.y - q.y))[0]; if (m) return this.pass(q, m, m.x, m.y, false, .5); return; }
     this.free = s.kind === 'goalkick'; this.decide(q); if (this.owner === q) { const m = this.side(t).filter(z => z !== q && !z.gk).sort((a, b) => hypot(a.x - q.x, a.y - q.y) - hypot(b.x - q.x, b.y - q.y))[0]; this.pass(q, m, m.x, m.y, false); }

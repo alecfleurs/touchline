@@ -1,5 +1,6 @@
 // The career: 56 clubs in four divisions, a 28-day season, cup and Champions League, and everything a manager decides.
 // Plain JSON in, plain JSON out. No screen code, so whole careers can be simulated in Node.
+import { brief, remember } from './rival.js';
 import { BASE, LEVEL, ATTR, KEYS, FORMATIONS, DUTY, PLANS, SURNAMES, LEVELS, DIVISIONS, ABILITY, ABFOR, DRILLS, WEIGHT, worldClubs, makeSquad, rate, fit, rng } from './data.js';
 export const DAYS = 28, SQUAD_MAX = 28, SQUAD_MIN = 16;
 export const CUPDAYS = [3, 8, 13, 19, 27], CUPNAMES = ['Round of 32', 'Round of 16', 'Quarter-final', 'Semi-final', 'Final'];
@@ -89,6 +90,9 @@ export function clubSheet(W, id) {
   const c = club(W, id); let sq = c.sq; if (!sq) { const r = rng(c.id * 977 + W.season * 31 + W.seed % 9973); sq = makeSquad(c.lv, r() * 1e9 | 0, SURNAMES).map((p, i) => ({ ...p, con: 100, mor: 70, no: i + 1, look: `${r() * 5 | 0}.${r() * 5 | 0}.2.${r() < .3 ? 1 : 0}` })); }
   const x = best(W, c.form, sq), g = i => matchMan(sq.find(p => p.id === i)); const up = g0 => { const p = g(g0); p.mul *= lvl(W).opp; return p; }; return { name: c.name, club: id, form: c.form, xi: x.xi.map(up), bench: x.bench.map(up), duty: FORMATIONS[c.form].map(s => DUTY[s.pos]), tac: { ...PLANS[c.plan] }, roles: {} };
 }
+// the club as it meets us: with everything its manager has learned about us
+export const rivalSheet = (W, id) => brief(W, id, clubSheet(W, id));
+export { plan as rivalPlan, HABIT } from './rival.js';
 export const strength = (W, id) => { if (id === W.me) return W.t.xi.reduce((s, i, k) => s + (P(W, i) ? eff(P(W, i), FORMATIONS[W.t.form][k].pos) : 5), 0) / 11; const c = club(W, id); return c.lv + 1.25; };
 
 // ---- matches ---------------------------------------------------------------------------------------------------
@@ -119,12 +123,13 @@ export const cash = n => (n < 0 ? '-' : '') + '€' + (Math.abs(n) >= 1e6 ? (Mat
 export function finish(W, fx, M, side, pen) {
   const won3 = M.score[side] - M.score[1 - side], home = fx.home === W.me, same = side === (home ? 0 : 1), res = { s: same ? [...M.score] : [M.score[1], M.score[0]], pen }, out = { gate: 0, win: 0, grown: [], lost: [], stars: null };
   const w = pen ? pen[home ? 0 : 1] > pen[home ? 1 : 0] : won3 > 0, dr = !pen && won3 === 0; W.rec[w ? 'w' : dr ? 'd' : 'l']++; { const o = home ? fx.away : fx.home, h = (W.h2h ??= {})[o] ??= [0, 0, 0, []]; h[w ? 0 : dr ? 1 : 2]++; h[3].unshift([W.season, W.day, home ? 1 : 0, ...res.s]); h[3].length = Math.min(5, h[3].length); }
+  remember(W, home ? fx.away : fx.home, M, side, w ? 1 : dr ? 0 : -1); for (const d of M.deeds || []) { const p = P(W, d.id); if (p) p.mor = clamp(p.mor + d.mor, 5, 100); }
   const all = [...M.players.filter(q => q.team === side), ...M.teams[side].used], league = fx.comp === 'league';
   for (const p of me(W).sq) if (p.sus && !all.some(q => q.p.id === p.id)) p.sus--;
   for (const q of all) {
     const p = P(W, q.p.id); if (!p) continue; const end = q.outA || M.t, min = Math.max(1, (end - q.inA) / 60), r = M.rate(q); p.s.m++; p.car.m++; p.s.g += q.s.goals; p.car.g += q.s.goals; p.s.as += q.s.assists; p.car.as += q.s.assists; p.s.r += r; p.last = r;
     p.con = clamp(p.con - (q.p.en0 - q.en) * 52 - 1, 20, 100); p.mor = clamp(p.mor + (w ? 7 : dr ? 0 : -6) + (r - 6.6) * 3 + q.s.goals * 2, 5, 100);
-    if (q.inj) { p.inj = 1 + (R() * R() * 8 | 0); out.lost.push(`${p.name}: injured, ${p.inj} day${p.inj > 1 ? 's' : ''}`); } if (q.red) { p.sus = 1; out.lost.push(`${p.name}: suspended for one match`); } else if (q.yellow && league && ++p.yc % 4 === 0) { p.sus = 1; out.lost.push(`${p.name}: fourth yellow, misses one match`); }
+    if (q.inj) { p.inj = (1 + (R() * R() * 8 | 0)) * (q.worse ? 2 : 1) + (q.worse ? 1 : 0); out.lost.push(`${p.name}: injured, ${p.inj} day${p.inj > 1 ? 's' : ''}`); } if (q.red) { p.sus = 1; out.lost.push(`${p.name}: suspended for one match`); } else if (q.yellow && league && ++p.yc % 4 === 0) { p.sus = 1; out.lost.push(`${p.name}: fourth yellow, misses one match`); }
     const g = grow(p, (min / 90) * (22 + (r - 6.5) * 6 + q.s.goals * 8), 'fin pas tac gk dec'.split(' ')); if (g.length) out.grown.push([p.id, g]); if (league && p.age < 21) goal(W, 'young', 1);
   }
   for (const p of me(W).sq) if (!all.some(q => q.p.id === p.id) && ready(p)) p.mor = clamp(p.mor - (W.t.bench.includes(p.id) ? .6 : 1.4), 5, 100);
@@ -200,7 +205,7 @@ export function closeSeason(W) {
   for (const p of [...W.youth]) if (++p.age > 19) { letGo(W, p.id); sum.left.push(p.name + ' (academy)'); } for (const need of ['GK', 'GK', 'CB', 'CB', 'LB', 'RB', 'CM', 'CM', 'ST', 'ST', 'CB', 'DM', 'LM', 'RM', 'CM', 'AM', 'ST', 'LB']) { if (sq.length >= 18) break; const have = sq.filter(p => p.pos === need).length; if (have < (need === 'LB' || need === 'RB' || need === 'DM' ? 1 : 2) || sq.length < 16) { const p = makePlayer(W, LEVELS[d] - 2, { pos: need, age: 18 + (R() * 4 | 0) }); p.no = freeNo(W); p.till = 2; sq.push(p); } }
   W.hist.push(sum); W.season++; startSeason(W, cl); tidy(W); say(W, `Season ${W.season}`, sum.up > 0 ? `Promotion! You start in the ${DIVISIONS[myDiv(W)]}.` : sum.up < 0 ? `Relegated to the ${DIVISIONS[myDiv(W)]}.` : `Another season in the ${DIVISIONS[myDiv(W)]}.`); return sum;
 }
-export function mend(W) { if (!W || W.v !== 2 || !W.clubs || !W.t) return null; W.t.tac = { ...BASE, ...W.t.tac }; W.diff ??= 1; W.h2h ??= {}; if (!FORMATIONS[W.t.form]) W.t.form = '4-3-3'; if (new Set(W.t.xi).size !== 11 || W.t.xi.some(i => !P(W, i))) Object.assign(W.t, best(W, W.t.form)); return W; }
+export function mend(W) { if (!W || W.v !== 2 || !W.clubs || !W.t) return null; W.t.tac = { ...BASE, ...W.t.tac }; W.diff ??= 1; W.h2h ??= {}; W.riv ??= {}; if (!FORMATIONS[W.t.form]) W.t.form = '4-3-3'; if (new Set(W.t.xi).size !== 11 || W.t.xi.some(i => !P(W, i))) Object.assign(W.t, best(W, W.t.form)); return W; }
 
 // everything the scouts know about a club: line-up, strength by line, best men, soft spots, last matches, earlier meetings
 export function report(W, id) {
