@@ -35,7 +35,7 @@ export const EDGE = { k: .044, max: .2 };
 const EVEN = { pass: .006, '4-1-2-1-2': .006 }, own = s => (EVEN[s.style] || 0) + (EVEN[s.form] || 0);      // measured: these two win a little less often than the others
 export const edge = (a, b) => 1 + own(a) - own(b) + clamp(suit(a, b).sum * EDGE.k / 2, -EDGE.max / 2, EDGE.max / 2);
 // practice: how well a side knows its style and its formation, 0 to 100. Rivals know theirs better in the higher divisions.
-export const BASEKNOW = [82, 75, 68, 60], moved = s => Object.keys(s.at || {}).length, drill = (know, s) => know ? Math.max(20, ((know[s.style] ?? 40) + (know[s.form] ?? 40)) / 2 - 2.5 * moved(s)) : 60, skill = k => (k - 60) * .0009, EFFORT = [-.022, 0, .022], LEGS = [.78, 1, 1.28], TIRE = .95;
+export const BASEKNOW = [82, 75, 68, 60], moved = s => Object.keys(s.at || {}).length, drill = (know, s) => know ? Math.max(20, ((know[s.style] ?? 40) + (know[s.form] ?? 40)) / 2 - 2.5 * moved(s)) : 60, skill = k => (k - 60) * .0009, EFFORT = [-.022, 0, .022], LEGS = [.86, 1, 1.14], TIRE = .95;
 export const tacOf = s => { const T = STYLES[s.style].tac; return { ...T, men: s.men + 1, lin: s.line, foc: [.7, 1, 1.3][s.way], pre: clamp(T.pre + ((s.eff ?? 1) - 1), 0, 2), tak: s.tak ?? 1 }; };
 // S: the two plans; S.know: what each side has practised; S.duty: our own duties by formation; S.own: our side
 export function apply(m, S) {
