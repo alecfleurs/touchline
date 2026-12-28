@@ -114,3 +114,6 @@ html:not(.tall) #opn{left:calc(10px + env(safe-area-inset-left));transform:none;
 @media (max-width:380px){td .face{width:24px;height:24px;margin-right:5px}.cab{grid-template-columns:repeat(4,1fr)}}
 .wf{display:flex;align-items:center}.wf .face{margin:0 7px 0 0}.wf .nar{line-height:1.1}
 @media (max-width:380px){.card{gap:9px}.card .face{width:74px;height:74px}.nums th,.nums td{padding:2px 3px!important}.card .who{gap:6px}.fm b{min-width:33px}}
+/* the other manager */
+.mg{border:1.5px solid var(--line);border-radius:10px;padding:7px 11px 3px;margin:2px 0 10px}.mg .who{margin-bottom:4px;line-height:1.25}.hb{display:flex;align-items:center;gap:10px;min-height:38px;border-top:1px solid var(--line);padding:3px 0}.hb span{flex:1;color:var(--soft)}.hb b,.hb em{flex:1.15;text-align:right;line-height:1.2}.hb em{font-style:normal;color:var(--soft)}.hb .sec{min-height:34px;padding:4px 11px}
+@media (max-height:480px){.hb{min-height:34px;padding:1px 0}.hb .sec{min-height:32px}.mg .who{margin-bottom:1px}}

@@ -48,3 +48,11 @@ test('faces stay the same man, the table knows its last round, cups are counted,
   const W = g.newWorld(null); assert.equal(g.before(W), null); let was; for (let i = 0; i < 5; i++) { was = g.table(W); g.finish(W, 2, 1, W.xi.map(id => ({ id, min: 90, en: .8, g: 0, as: 0, r: 7 }))); assert.deepEqual(g.before(W), was); } const p = g.P(W, W.xi[4]); assert.deepEqual(p.fm, [7, 7, 7, 7, 7]); assert.equal(p.all.m, 5);
   W.hist = [{ s: 2, d: 2, pl: 2, p: 30 }, { s: 1, d: 3, pl: 1, p: 40 }]; assert.deepEqual(g.trophies(W), { cups: [[], [], [], [1]], ups: [2] }); const N = g.intake(JSON.parse(JSON.stringify(W))); assert.deepEqual(g.P(N, p.id).fm, p.fm); assert.deepEqual(g.P(N, p.id).all, p.all);
 });
+test('managers: habits are real, scouting answers one question a match, what we see we remember', () => {
+  const W = g.newWorld(null), id = g.next(W).id, mg = W.clubs[id].mg, set = W.clubs[id].set, S = () => [{ ...W.set }, { ...set }]; assert.equal(W.clubs[0].mg, undefined);
+  mg.h = [1, 1, 2, 1]; assert.ok(g.scout(W, id, 0)); assert.ok(!g.scout(W, id, 1)); assert.deepEqual(mg.k, [1, 0, 0, 0]); assert.equal(g.day(W, id), set);
+  for (const form of g.FORMS) for (const style in g.STYLES) { W.used = { ...g.START, form, style }; const d = g.day(W, id); assert.equal(d.form, set.form); assert.ok(g.suit(d, W.used).sum >= g.suit(set, W.used).sum); assert.deepEqual(g.expect(W, id), d); } mg.k[0] = 0; assert.equal(g.expect(W, id), set);
+  assert.equal(g.atHalf(W, id, S(), 0, 1), false); assert.equal(mg.k[1], 0); g.atHalf(W, id, S(), 0, -1); assert.equal(mg.k[1], 1 * (mg.h[1] === 1) ? mg.k[1] : 0);
+  const X = S(), st = {}; assert.equal(g.atLate(W, id, X, 0, 0, st), ''); g.atLate(W, id, X, 0, -1, st); assert.deepEqual([X[1].men, X[1].eff], [2, 2]); g.atLate(W, id, X, 0, 1, st); assert.deepEqual([X[1].men, X[1].line, X[1].eff], [0, 0, set.eff]); g.atLate(W, id, X, 0, 0, st); assert.deepEqual([X[1].men, X[1].line], [set.men, set.line]); assert.deepEqual(mg.k.slice(2), [1, 1]);
+  g.finish(W, 1, 0, []); assert.ok(g.canScout(W)); assert.equal(W.used.style, W.set.style); const N = g.intake(JSON.parse(JSON.stringify(W))); assert.deepEqual(N.clubs[id].mg, mg); const O = JSON.parse(JSON.stringify(W)); for (const c of O.clubs) delete c.mg; const a = g.mend(O).clubs[id].mg; assert.equal(a.n, mg.n); assert.deepEqual(a.k, [0, 0, 0, 0]);
+});
