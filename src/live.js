@@ -16,7 +16,7 @@ export async function start(o) {
 }
 function record() {
   const m = G.m, p = new Float32Array(47); let off = 0; m.players.forEach((q, i) => { p[i * 2] = q.x; p[i * 2 + 1] = q.y; if (q.off) off |= 1 << i; q.no ??= q.p.no ?? 12 + m.teams[q.team].subs; }); p[44] = m.ball.x; p[45] = m.ball.y; p[46] = m.ball.z; if (!G.pl || G.pl.some((q, i) => q !== m.players[i])) G.pl = [...m.players];
-  const f = { p, off, pl: G.pl, half: m.half, stop: m.stop > 0, own: m.owner ? m.players.indexOf(m.owner) : -1, k: m.kick, z: !!m.fly?.shot, min: m.minute(), acts: m.acts, score: [...m.score], st: G.F.length % 20 && G.F.length ? G.F.at(-1).st : m.teams.map(T => ({ ...T.st })) }; G.F.push(f);
+  const f = { p, off, pl: G.pl, half: m.half, stop: m.stop > 0, by: m.stop > 0 && m.set ? m.players.indexOf(m.set.by) : -1, kind: m.stop > 0 ? m.set?.kind : '', left: m.stop, sx: m.set?.x, sy: m.set?.y, own: m.owner ? m.players.indexOf(m.owner) : -1, k: m.kick, z: !!m.fly?.shot, min: m.minute(), acts: m.acts, score: [...m.score], st: G.F.length % 20 && G.F.length ? G.F.at(-1).st : m.teams.map(T => ({ ...T.st })) }; G.F.push(f);
   const k = (m.half - 1) * 45 + Math.min(47, (m.t - (m.half - 1) * 2700) / 60 | 0); if (m.stop <= 0) { const x = m.ball.x; G.mom[k] = (G.mom[k] || 0) + (x > 72 ? 1 : x < 33 ? -1 : 0); }
 }
 const spot = e => e.type === 'spot' && G.o.big && e.team === G.o.side && (G.spots || 0) < 2, KEY = e => spot(e) || 'goal pen red second'.includes(e.type) || e.type === 'shot' && (e.xg > .15 || e.res === 'post' || e.res === 'save' && e.xg > .09);
@@ -64,8 +64,8 @@ function loop(ts) {
   if (G.run) {
     const end = G.base + G.F.length - 1, room = end - G.at; if (room < AHEAD) produce(Math.min(AHEAD - room, G.ph === 'gap' ? 60 : 12)); while (G.marks.length && G.marks[0].at + (G.marks[0].goal ? 60 : 30) < G.at) G.marks.shift(); const mk = G.marks[0]; let v = G.sp;
     if (G.mode === 0) {
-      if (G.ph === 'gap') { v = mk ? Math.min(70, G.gv || 70) : 70; if (mk && G.at >= mk.at - 95) { G.ph = 'clip'; G.until = mk.at + (mk.goal ? 58 : 26); G.cut = true; G.rep = 0; wipe(); v = 1; } }
-      else { v = 1.1; if (mk && mk.at - 60 < G.until && G.until < mk.at + 26) G.until = mk.at + (mk.goal ? 58 : 26);  if (G.at >= G.until && G.rep !== 1) { G.marks = G.marks.filter(m => m.at > G.at); const m = G.marks[0]; if (m && m.at - G.at < 190) G.until = m.at + (m.goal ? 58 : 26); else { G.ph = 'gap'; G.gv = m ? Math.max(8, Math.min(70, (m.at - 95 - G.at) / 13)) : 70; wipe(); } } }
+      if (G.ph === 'gap') { v = mk ? Math.min(70, G.gv || 70) : 70; const cf = G.F[Math.min(G.F.length - 1, G.at - G.base | 0)]; if (mk && G.at >= mk.at - 95 && !(cf.stop && cf.left > 2 && mk.at - G.at > 34)) { G.ph = 'clip'; G.until = mk.at + (mk.goal ? 58 : 34); G.cut = true; G.rep = 0; wipe(); v = 1; } }
+      else { v = 1.1; if (mk && mk.at - 60 < G.until && G.until < mk.at + 34) G.until = mk.at + (mk.goal ? 58 : 34);  if (G.at >= G.until && G.rep !== 1) { G.marks = G.marks.filter(m => m.at > G.at); const m = G.marks[0]; const dead = m && G.F.slice(Math.max(0, G.at - G.base | 0), m.at - G.base).filter(f => f.stop).length > 14; if (m && m.at - G.at < 190 && !dead) G.until = m.at + (m.goal ? 58 : 34); else { G.ph = 'gap'; G.gv = m ? Math.max(8, Math.min(70, (m.at - 95 - G.at) / 13)) : 70; wipe(); } } }
     } else { const c = G.F[Math.min(G.F.length - 1, G.at - G.base | 0)]; G.ph = 'clip'; if (c.stop && v < 4 && !(mk && Math.abs(mk.at - G.at) < 60)) v *= 2.5; }
     if (mk?.goal && !G.rep && (G.mode === 0 || G.sp === 1) && G.at > mk.at + 50 && G.ph === 'clip') { G.rep = 1; G.repM = mk; G.back = G.at; G.at = Math.max(G.base + 2, mk.at - 30); G.stopAt = mk.at + 9; G.cut = true; G.gx = G.F[Math.min(G.F.length - 1, mk.at - G.base)].p[44] > LEN / 2 ? 1 : -1; wipe(1); }
     if (G.rep === 1) { v = .55; cam = 'goal'; if (G.at >= G.stopAt) endReplay(); }      // one replay for a goal, then the goal is done with

@@ -50,11 +50,13 @@ function startSeason(W, clubsCL) {
   // rivals in our division get real squads that last the season; everyone else is made when needed
   W.clubs.forEach(c => { if (c.id === W.me) return; if (W.div[my].includes(c.id)) c.sq = clubSquad(W, c.lv); else delete c.sq; });
   W.fix = W.div.map(L => { const n = L.length, a = [...L].sort(() => R() - .5), F = []; for (let r = 0; r < n - 1; r++) { const day = []; for (let i = 0; i < n / 2; i++) { const x = a[i], y = a[n - 1 - i]; day.push((r + (i ? i : 0)) % 2 ? [y, x] : [x, y]); } F.push(day); a.splice(1, 0, a.pop()); } return [...F, ...F.map(d => d.map(([x, y]) => [y, x]))]; });
-  const others = W.div.flat().filter(id => !W.div[my].includes(id)).sort(() => R() - .5); W.cup = { r: 0, alive: 32, ties: pair([...W.div[my], ...others.slice(0, 18)].sort(() => R() - .5)), log: [] };
+  const others = W.div.flat().filter(id => !W.div[my].includes(id)).sort(() => R() - .5); W.cup = { r: 0, alive: 32, ties: pair([...W.div[my], ...others.slice(0, 18)].sort(() => R() - .5)), log: [] }; fairDraw(W, my);
   const top = clubsCL || W.div.flatMap((L, d) => [...L].sort((x, y) => club(W, y).lv - club(W, x).lv).filter(i => i !== W.me).slice(0, d === 0 ? 7 : 3)); W.cl = { g: [0, 1, 2, 3].map(() => []), tab: {}, ties: null, r: 0, log: [] }; top.slice(0, 16).forEach((id, i) => { W.cl.g[(i < 4 || i > 7 && i < 12) ? i % 4 : 3 - i % 4].push(id); W.cl.tab[id] = { p: 0, w: 0, d: 0, l: 0, f: 0, a: 0, pt: 0, fm: '' }; });
   sponsors(W); W.goals = objectives(W); market(W, true); lots(W);
 }
 const pair = L => { const o = []; for (let i = 0; i < L.length; i += 2) o.push([L[i], L[i + 1]]); return o; };
+// the first cup round is no execution: at most one division up
+function fairDraw(W, my) { const T = W.cup.ties, t = T.find(t => t.includes(W.me)), k = t[0] === W.me ? 1 : 0, dv = id => W.div.findIndex(L => L.includes(id)); if (dv(t[k]) >= my - 1) return; for (const u of T) for (const i of [0, 1]) if (u !== t && dv(u[i]) >= my - 1) { [t[k], u[i]] = [u[i], t[k]]; return; } }
 const GROUP = [[[0, 1], [2, 3]], [[2, 0], [3, 1]], [[0, 3], [1, 2]], [[1, 0], [3, 2]], [[0, 2], [1, 3]], [[3, 0], [2, 1]]];
 function sponsors(W) { const m = MONEY[myDiv(W)]; W.sponsor = null; W.spons = [{ n: 'Norrwind Energy', t: 'Steady money every day', day: round(22000 * m, 500), win: 0, sign: 0 }, { n: 'Volta Drinks', t: 'Little per day, a lot per win', day: round(9000 * m, 500), win: round(38000 * m, 1000), sign: 0 }, { n: 'Karavan Travel', t: 'Most of it on signing', day: round(6000 * m, 500), win: round(6000 * m, 1000), sign: round(380000 * m, 10000) }]; }
 export function signSponsor(W, i) { if (W.sponsor) return; W.sponsor = W.spons[i]; if (W.sponsor.sign) pay(W, 'Sponsor', W.sponsor.sign); }
@@ -88,7 +90,7 @@ export const lvl = W => LEVEL[W.diff ?? 1];
 export function mySheet(W) { const cap = W.t.xi.includes(W.t.roles.cap), g = i => matchMan(P(W, i), W.bon, cap); return { name: me(W).name, club: W.me, form: W.t.form, xi: W.t.xi.map(g), bench: W.t.bench.map(g), duty: [...W.t.duty], tac: { ...W.t.tac }, roles: { ...W.t.roles }, human: 1, tire: lvl(W).tire }; }
 export function clubSheet(W, id) {
   const c = club(W, id); let sq = c.sq; if (!sq) { const r = rng(c.id * 977 + W.season * 31 + W.seed % 9973); sq = makeSquad(c.lv, r() * 1e9 | 0, SURNAMES).map((p, i) => ({ ...p, con: 100, mor: 70, no: i + 1, look: `${r() * 5 | 0}.${r() * 5 | 0}.2.${r() < .3 ? 1 : 0}` })); }
-  const x = best(W, c.form, sq), g = i => matchMan(sq.find(p => p.id === i)); const up = g0 => { const p = g(g0); p.mul *= lvl(W).opp; return p; }; return { name: c.name, club: id, form: c.form, xi: x.xi.map(up), bench: x.bench.map(up), duty: FORMATIONS[c.form].map(s => DUTY[s.pos]), tac: { ...PLANS[c.plan] }, roles: {} };
+  const x = best(W, c.form, sq), g = i => matchMan(sq.find(p => p.id === i)), rc = rng(id * 131 + W.season * 977 + W.day * 7 + W.seed % 8191), tired = Math.min(1, (W.day - 1) / 6) * 17; const up = g0 => { const p = g(g0); p.en0 = .5 + .5 * clamp(98 - tired - rc() * 9, 60, 100) / 100; return p; }; return { name: c.name, club: id, form: c.form, xi: x.xi.map(up), bench: x.bench.map(up), duty: FORMATIONS[c.form].map(s => DUTY[s.pos]), tac: { ...PLANS[c.plan] }, roles: {}, edge: lvl(W).opp };
 }
 // the club as it meets us: with everything its manager has learned about us
 export const rivalSheet = (W, id) => brief(W, id, clubSheet(W, id));
@@ -128,7 +130,7 @@ export function finish(W, fx, M, side, pen) {
   for (const p of me(W).sq) if (p.sus && !all.some(q => q.p.id === p.id)) p.sus--;
   for (const q of all) {
     const p = P(W, q.p.id); if (!p) continue; const end = q.outA || M.t, min = Math.max(1, (end - q.inA) / 60), r = M.rate(q); p.s.m++; p.car.m++; p.s.g += q.s.goals; p.car.g += q.s.goals; p.s.as += q.s.assists; p.car.as += q.s.assists; p.s.r += r; p.last = r;
-    p.con = clamp(p.con - (q.p.en0 - q.en) * 52 - 1, 20, 100); p.mor = clamp(p.mor + (w ? 7 : dr ? 0 : -6) + (r - 6.6) * 3 + q.s.goals * 2, 5, 100);
+    p.con = clamp(p.con - (q.p.en0 - q.en) * 44 - 1, 20, 100); p.mor = clamp(p.mor + (w ? 7 : dr ? 0 : -6) + (r - 6.6) * 3 + q.s.goals * 2, 5, 100);
     if (q.inj) { p.inj = (1 + (R() * R() * 8 | 0)) * (q.worse ? 2 : 1) + (q.worse ? 1 : 0); out.lost.push(`${p.name}: injured, ${p.inj} day${p.inj > 1 ? 's' : ''}`); } if (q.red) { p.sus = 1; out.lost.push(`${p.name}: suspended for one match`); } else if (q.yellow && league && ++p.yc % 4 === 0) { p.sus = 1; out.lost.push(`${p.name}: fourth yellow, misses one match`); }
     const g = grow(p, (min / 90) * (22 + (r - 6.5) * 6 + q.s.goals * 8), 'fin pas tac gk dec'.split(' ')); if (g.length) out.grown.push([p.id, g]); if (league && p.age < 21) goal(W, 'young', 1);
   }
@@ -146,7 +148,7 @@ export function endDay(W) {
   if (W.day <= 26 && !W.res['L' + W.day]) runRound(W, 'league', W.day - 1); const c = CUPDAYS.indexOf(W.day), e = CLDAYS.indexOf(W.day); if (c >= 0 && !W.res['C' + c]) runRound(W, 'cup', c); if (e >= 0 && !W.res['E' + e]) runRound(W, 'cl', e);
   const m = MONEY[myDiv(W)], sq = me(W).sq; if (W.auto && !W.trained) train(W, W.plan, sq.filter(p => ready(p) && p.con > 72).map(p => p.id));
   pay(W, 'Television', round(26000 * m * lvl(W).pay, 100)); if (W.sponsor) pay(W, 'Sponsor', W.sponsor.day); pay(W, 'Fan shop', round(5000 * W.b.shop * (1 + W.b.shop * .15), 100)); pay(W, 'Wages', -sq.reduce((s, p) => s + p.wage, 0));
-  for (const p of sq) { p.con = clamp(p.con + 10 + W.b.medical * .5, 0, 100); if (p.inj) p.inj--; p.mor += (62 - p.mor) * .03; } W.trained = 0; W.rest = Math.min(40, W.rest + 2 + W.b.medical); W.treat = Math.min(15, W.treat + (W.day % 2 || W.b.medical > 4 ? 1 : 0)); W.boost = Math.min(15, W.boost + (W.day % 2 ? 1 : 0) + (W.b.medical > 6 ? 1 : 0)); for (const k in W.bon) W.bon[k] = Math.max(0, W.bon[k] - 1);
+  for (const p of sq) { p.con = clamp(p.con + 12 + W.b.medical * .5 + (80 - p.con) * .08, 0, 100); if (p.inj) p.inj--; p.mor += (62 - p.mor) * .03; } W.trained = 0; W.rest = Math.min(40, W.rest + 2 + W.b.medical); W.treat = Math.min(15, W.treat + (W.day % 2 || W.b.medical > 4 ? 1 : 0)); W.boost = Math.min(15, W.boost + (W.day % 2 ? 1 : 0) + (W.b.medical > 6 ? 1 : 0)); for (const k in W.bon) W.bon[k] = Math.max(0, W.bon[k] - 1);
   if (W.up && --W.up.d <= 0) { W.b[W.up.k]++; say(W, 'Building finished', `${BUILD[W.up.k][0]} is now level ${W.b[W.up.k]}.`); W.up = null; }
   if (W.day === 19) { const L = sq.filter(p => p.till <= 1); if (L.length) say(W, 'Contracts running out', `${L.length} player${L.length > 1 ? 's' : ''} will leave after the season unless you extend: ${L.map(p => p.name).join(', ')}.`); }
   youthDay(W); rivalsBid(W); W.day++; W.offers = W.offers.filter(o => o.till >= W.day && P(W, o.p)); if (W.day % 3 === 1) market(W); lots(W); if (W.cash < 0) say(W, 'The account is empty', 'Sell a player or cut wages. The board covers small debts, but a debt over €1M sells your most valuable player.');

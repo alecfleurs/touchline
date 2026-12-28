@@ -62,7 +62,7 @@ function saving(m, P, p) {      // the body: down for a low ball, up for a high 
   } else if (!S.done) { const low = clamp((.95 - H) / .7, 0, 1) * ease((t + .34) / .3) * (1 - ease((t - .12) / .5)) * ramp; if (low > .01) { blend(P, BEND, low, 1, 3); P[Y] -= .3 * low; } else if (S.jump && t > -.36) { S.jump = 0; start(m, 'catch', {}); } }
 }
 function hands(m, P, dt, o) {
-  const S = m.sv, k = x => 1 - exp(-x * dt), t = S ? S.t : 0, got = S?.res && t >= 0; m.hd = got && o.hold ? 1 : (m.hd || 0) + ((o.hold ? 1 : 0) - (m.hd || 0)) * k(o.hold ? 14 : 9); let w = m.hd, X = HOLDC;
+  const S = m.sv, k = x => 1 - exp(-x * dt), t = S ? S.t : 0, got = S?.res && t >= 0; m.hd = got && o.hold ? 1 : (m.hd || 0) + ((o.hold ? 1 : 0) - (m.hd || 0)) * k(o.hold ? 14 : 9); let w = m.hd, X = HOLDC; if (o.put) { C1[0] = .3 + .12 * o.put; C1[1] = .07 - .42 * ease(o.put); C1[2] = 0; X = C1; }
   if (S) { const a = S.res ? ease((t + .32) / .22) : ease((t + .32) / .22) * (1 - ease((t - .1) / .25)); if (t < .25 || !S.res) w = max(S.res ? w : 0, a * ease(S.age / .1)); if (t < 0 || !S.c) { const p = o.p, x = (S.W[0] - p.x) / p.sc, z = (S.W[2] - p.z) / p.sc, c = cos(p.face), d = sin(p.face); toChest(P, x * c + z * d, S.W[1] / p.sc, -x * d + z * c, C1); const y = C1[1] - .18, l = hypot(C1[0], y, C1[2]), g = l > .53 ? .53 / l : 1; C1[0] = max(.02, C1[0] * g); C1[1] = y * g + .18; C1[2] *= g; if (t >= 0) S.c = [...C1]; X = C1; } else if (S.res) { const q = ease((t - .04) / .4); for (let i = 0; i < 3; i++) C1[i] = mix(S.c[i], HOLDC[i], q); X = C1; if (!o.hold && t > .3) w = m.hd; } else X = S.c; if (t > (S.done ? 1.4 : S.u ? 9 : .75)) m.sv = null; }
   let drop = 0; const one = (m.act === 'bowl' || m.act === 'toss') && m.t < ACT[m.act].lead + .25 ? min(1, m.t / .12) : 0; if (m.power === 'punt' && m.force > 0 && m.hit < .3) { drop = max(0, .3 - m.hit); w *= 1 - ease(drop / .15); }
   if (w > .01) { arm(P, 0, X[0], X[1], X[2] + .115, w * (1 - one)); arm(P, 1, X[0], X[1], X[2] - .115, w * (1 - one * .8)); }
@@ -118,6 +118,7 @@ export function animate(m, p, dt, o = {}) {
   o.p = p; if (m.sv) { m.sv.t += dt; m.sv.age += dt; if (o.cut) m.sv = null; }
   if (o.stance === 2 && !o.hold) { const s = 1 - ease((v - 2) / 1.6); if (s > .01) { P[Y] -= .07 * s; blend(P, Q.ready, s * .55, 1, 3); blend(P, Q.ready, s * .8, 11, 15); } }
   const arms = o.party ? (o.scorer ? Q.wide : Q.up) : null; m.lift += ((arms ? 1 : 0) - m.lift) * k(7); if (arms) m.arms = arms; if (m.lift > .01 && m.arms) blend(P, m.arms, m.lift * .95, 11, 15);
+  if (o.put) { const w = sin(PI * min(1, o.put)) ** .7; blend(P, BEND, w, 1, 3); P[Y] -= .28 * w; }
   // 4. actions
   if (m.sv && !m.act) saving(m, P, p);
   if (m.act) {

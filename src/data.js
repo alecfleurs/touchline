@@ -124,8 +124,8 @@ export { WEIGHT };
 
 // Difficulty: how good the opponents are on the day, how fast your men tire, what the club earns
 export const LEVEL = [
-  { n: 'Relaxed', t: 'Weaker opponents, fresher legs, more money.', opp: .955, tire: .8, pay: 1.3 },
-  { n: 'Normal', t: 'Everyone plays to his real strength.', opp: 1, tire: 1, pay: 1 },
-  { n: 'Hard', t: 'Opponents are sharper, your men tire faster, money is tighter.', opp: 1.035, tire: 1.12, pay: .85 },
-  { n: 'Legend', t: 'Opponents at their best, and little money. For managers who know every switch.', opp: 1.07, tire: 1.25, pay: .7 },
+  { n: 'Relaxed', t: 'Weaker opponents, fresher legs, more money.', opp: .93, tire: .8, pay: 1.3 },
+  { n: 'Normal', t: 'An open season for everyone, with a small head start for you.', opp: .98, tire: 1, pay: 1 },
+  { n: 'Hard', t: 'Opponents are sharper, your men tire faster, money is tighter.', opp: 1.03, tire: 1.12, pay: .85 },
+  { n: 'Legend', t: 'Opponents at their best, and little money. For managers who know every switch.', opp: 1.075, tire: 1.25, pay: .7 },
 ];
