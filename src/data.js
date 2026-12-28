@@ -21,23 +21,29 @@ export const FORMATIONS = {
 export const DUTY = { GK: 0, CB: 0, LB: 1, RB: 1, DM: 0, CM: 1, AM: 2, LM: 1, RM: 1, LW: 2, RW: 2, ST: 2 };
 export const DUTIES = ['Defend', 'Support', 'Attack'];
 
-// Tactic switches: key, label, choices
+// Tactic switches: key, label, choices, group (0 with the ball, 1 without it, 2 moments)
 export const TACTICS = [
-  ['men', 'Mentality', ['All back', 'Careful', 'Balanced', 'Attack', 'All out']],
-  ['pre', 'Pressing', ['Sit off', 'Mid block', 'High press']],
-  ['lin', 'Defensive line', ['Deep', 'Normal', 'High']],
-  ['tem', 'Tempo', ['Patient', 'Normal', 'Fast']],
-  ['wid', 'Width', ['Narrow', 'Normal', 'Wide']],
-  ['dir', 'Passing', ['Short', 'Mixed', 'Direct']],
-  ['foc', 'Attack through', ['Middle', 'Mixed', 'Wings']],
-  ['tak', 'Tackling', ['Careful', 'Normal', 'Hard']],
+  ['men', 'Mentality', ['All back', 'Careful', 'Balanced', 'Attack', 'All out'], 2],
+  ['tem', 'Tempo', ['Patient', 'Normal', 'Fast'], 0],
+  ['dir', 'Passing', ['Short', 'Mixed', 'Direct'], 0],
+  ['wid', 'Width', ['Narrow', 'Normal', 'Wide'], 0],
+  ['foc', 'Attack through', ['Middle', 'Mixed', 'Wings'], 0],
+  ['sho', 'Shooting', ['Work it in', 'Mixed', 'On sight'], 0],
+  ['ful', 'Full-backs', ['Stay back', 'Normal', 'Overlap'], 0],
+  ['pre', 'Pressing', ['Sit off', 'Mid block', 'High press'], 1],
+  ['lin', 'Defensive line', ['Deep', 'Normal', 'High'], 1],
+  ['mrk', 'Marking', ['Zonal', 'Mixed', 'Man to man'], 1],
+  ['tak', 'Tackling', ['Careful', 'Normal', 'Hard'], 1],
+  ['trn', 'After winning the ball', ['Keep it', 'Normal', 'Counter-attack'], 2],
+  ['tim', 'Time', ['Play on', 'Slow it down', 'Waste time'], 2],
 ];
+export const GROUPS = ['With the ball', 'Without the ball', 'Moments'], BASE = { men: 2, pre: 1, lin: 1, tem: 1, wid: 1, dir: 1, foc: 1, tak: 1, sho: 1, ful: 1, mrk: 1, trn: 1, tim: 0 };
 export const PLANS = {
-  Balanced: { men: 2, pre: 1, lin: 1, tem: 1, wid: 1, dir: 1, foc: 1, tak: 1 },
-  Possession: { men: 3, pre: 1, lin: 2, tem: 0, wid: 2, dir: 0, foc: 1, tak: 1 },
-  Counter: { men: 2, pre: 0, lin: 1, tem: 1, wid: 2, dir: 1, foc: 1, tak: 1 },
-  'High press': { men: 2, pre: 2, lin: 1, tem: 2, wid: 1, dir: 1, foc: 1, tak: 1 },
-  'Low block': { men: 1, pre: 0, lin: 1, tem: 0, wid: 1, dir: 0, foc: 1, tak: 1 },
+  Balanced: { ...BASE, men: 2, pre: 1, lin: 1, tem: 1, wid: 1, dir: 1, foc: 1, tak: 1 },
+  Possession: { ...BASE, men: 3, pre: 1, lin: 2, tem: 0, wid: 2, dir: 0, foc: 1, tak: 1, trn: 0, sho: 0 },
+  Counter: { ...BASE, men: 2, pre: 0, lin: 1, tem: 1, wid: 2, dir: 1, foc: 1, tak: 1, trn: 2 },
+  'High press': { ...BASE, men: 2, pre: 2, lin: 1, tem: 2, wid: 1, dir: 1, foc: 1, tak: 1 },
+  'Low block': { ...BASE, men: 1, pre: 0, lin: 1, tem: 0, wid: 1, dir: 0, foc: 1, tak: 1 },
 };
 
 // How well a player used to one position fills another
@@ -115,3 +121,11 @@ export const DRILLS = [
   ['Sprints', 'pac', 6, 'phy'], ['Endurance run', 'sta wor', 6, 'phy'], ['Gym', 'str hea', 5, 'phy'], ['Stretching', 'sta', 1, 'phy'],
 ];
 export { WEIGHT };
+
+// Difficulty: how good the opponents are on the day, how fast your men tire, what the club earns
+export const LEVEL = [
+  { n: 'Relaxed', t: 'Weaker opponents, fresher legs, more money.', opp: .955, tire: .8, pay: 1.3 },
+  { n: 'Normal', t: 'Everyone plays to his real strength.', opp: 1, tire: 1, pay: 1 },
+  { n: 'Hard', t: 'Opponents are sharper, your men tire faster, money is tighter.', opp: 1.035, tire: 1.12, pay: .85 },
+  { n: 'Legend', t: 'Opponents at their best, and little money. For managers who know every switch.', opp: 1.07, tire: 1.25, pay: .7 },
+];
