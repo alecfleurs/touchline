@@ -57,11 +57,25 @@ export const me = W => W.clubs[0], P = (W, i) => W.sq.find(p => p.id === i), rea
 // what a man is worth today in a place: tired legs count
 export const today = (p, pos = p.pos) => rate(p, pos) * (.69 + .31 * (p.con ?? 100) / 100);
 export const shape = W => slotsOf(W.set.form, W.set.at);
-export function bestXi(W) { const free = W.sq.filter(ready), sq = (free.length >= 11 ? free : W.sq).map(p => ({ ...p, a: Object.fromEntries(Object.entries(p.a).map(([k, v]) => [k, v * (.7 + .3 * p.con / 100)])) })); W.xi = pick(sq, shape(W)).xi.map(p => p.id); }
+export function bestXi(W) { const free = W.sq.filter(ready), sq = (free.length >= 11 ? free : W.sq).map(p => ({ ...p, a: Object.fromEntries(Object.entries(p.a).map(([k, v]) => [k, v * (.7 + .3 * p.con / 100)])) })); W.xi = pick(sq, shape(W)).xi.map(p => p.id); fill(W); }
+// The squad has three groups: the eleven, nine substitutes, and the reserves, who stay at home. The manager chooses; only gaps are filled for him.
+export const BENCH = 9;
+const LINE = p => p.pos === 'GK' ? 0 : 'CB LB RB'.includes(p.pos) ? 1 : 'DM CM AM LM RM'.includes(p.pos) ? 2 : 3;
+export function fill(W) {
+  W.bench = [...new Set(W.bench || [])].filter(i => !W.xi.includes(i) && P(W, i) && ready(P(W, i))).slice(0, BENCH); const free = () => W.sq.filter(p => ready(p) && !W.xi.includes(p.id) && !W.bench.includes(p.id)).sort((a, b) => today(b) - today(a)), has = l => W.bench.filter(i => LINE(P(W, i)) === l).length;
+  while (W.bench.length < BENCH) { const L = free(); if (!L.length) break; const need = [0, 1, 2, 3].find(l => has(l) < (l ? 2 : 1) && L.some(p => LINE(p) === l)), p = L.find(p => need === undefined ? LINE(p) || !has(0) : LINE(p) === need) || L[0]; W.bench.push(p.id); }
+}
+export const group = (W, id) => W.xi.includes(id) ? 'xi' : W.bench.includes(id) ? 'bench' : 'res';
+// Two men change roles. Returns what stands against it, or nothing when it is done.
+export function trade(W, a, b) {
+  const p = P(W, a), q = P(W, b), A = group(W, a), B = group(W, b); if (a === b || A === 'res' && B === 'res') return ''; for (const [x, to] of [[p, B], [q, A]]) if (to !== 'res' && !ready(x)) return `${x.name} is ${x.inj ? 'injured' : 'banned'}`; const i = W.xi.indexOf(a), j = W.xi.indexOf(b); if ((i === 0 && q.pos !== 'GK') || (j === 0 && p.pos !== 'GK')) return 'Only a goalkeeper can play in goal';
+  if ((i > 0 && q.pos === 'GK') || (j > 0 && p.pos === 'GK')) return 'A goalkeeper can only play in goal'; const k = W.bench.indexOf(a), l = W.bench.indexOf(b); if (i >= 0) W.xi[i] = b; if (j >= 0) W.xi[j] = a; if (k >= 0) W.bench[k] = b; if (l >= 0) W.bench[l] = a; fill(W); return '';
+}
+export function pickAll(W) { W.bench = []; bestXi(W); }
 // whoever cannot play leaves the eleven, the best free man for his place comes in. Returns the names.
 export function tidy(W) {
   if (W.xi.length !== 11 || new Set(W.xi).size !== 11 || W.xi.some(i => !P(W, i))) { bestXi(W); return []; } const out = [];
-  W.xi.forEach((id, i) => { const p = P(W, id); if (ready(p)) return; const pos = shape(W)[i].pos, c = W.sq.filter(q => ready(q) && !W.xi.includes(q.id)).sort((a, b) => today(b, pos) - today(a, pos))[0]; if (c) { W.xi[i] = c.id; out.push([p, c]); } }); return out;
+  W.xi.forEach((id, i) => { const p = P(W, id); if (ready(p)) return; const pos = shape(W)[i].pos, all = W.sq.filter(q => ready(q) && !W.xi.includes(q.id)).sort((a, b) => today(b, pos) - today(a, pos)), sub = all.find(q => W.bench?.includes(q.id)), c = sub && today(sub, pos) > today(all[0], pos) * .9 ? sub : all[0]; if (c) { W.xi[i] = c.id; out.push([p, c]); } }); fill(W); return out;
 }
 export const power = W => W.xi.reduce((s, i, k) => s + rate(P(W, i), shape(W)[k].pos), 0) / 11, legs = W => W.xi.reduce((s, i) => s + P(W, i).con, 0) / 11;
 // moving a place: [d, y], or null for back to the formation. The man there becomes what the place is.
@@ -69,7 +83,7 @@ export function move(set, duty, i, to) { const at = { ...set.at }, S = FORMATION
 export const form = (W, set, f) => { (W.places ??= {})[set.form] = set.at || {}; set.form = f; set.at = { ...W.places[f] }; };
 export const order = (O, id, k, v) => { const o = { ...PLAIN, ...O[id], [k]: v }; if (Object.keys(PLAIN).every(k => o[k] === PLAIN[k])) delete O[id]; else O[id] = o; };
 export const dutyOf = (W, form = W.set.form) => W.duty[form] ??= FORMATIONS[form].map(s => DUTY[s.pos]);
-export const mine = W => { const L = W.sq.filter(p => !W.xi.includes(p.id) && ready(p)).sort((a, b) => today(b) - today(a)), k = L.find(p => p.pos === 'GK'); return { ...sheetOf(me(W).name, W.set, W.xi.map(i => man(P(W, i))), [...(k ? [k] : []), ...L.filter(p => p.pos !== 'GK')].slice(0, 9).map(man), dutyOf(W)), human: 1 }; };
+export const mine = W => { const L = (fill(W), W.bench.map(i => P(W, i))); return { ...sheetOf(me(W).name, W.set, W.xi.map(i => man(P(W, i))), L.map(man), dutyOf(W)), human: 1 }; };
 export function theirs(W, id) { const c = W.clubs[id], sq = makeSquad(c.lv, W.season * 1000 + id * 17 + W.seed % 997); const { xi, bench } = pick(sq, c.set.form); return sheetOf(c.name, c.set, xi.map(man), bench.map(man)); }
 export const setup = (W, us, bonus) => { const n = next(W), S = []; S[us] = { ...START, ...W.set }; S[1 - us] = { ...START, ...W.clubs[n.id].set }; S.own = us; S.know = []; S.know[us] = drill(W.know, W.set); S.know[1 - us] = BASEKNOW[me(W).div]; S.bonus = [0, 0]; S.bonus[us] = bonus; S.duty = []; S.duty[us] = structuredClone(W.duty); S.book = W.know; S.orders = []; S.orders[us] = structuredClone(W.orders); S.roles = []; S.roles[us] = { ...W.roles }; return S; };
 export function preview(W, bonus) { const n = next(W), us = n.home ? 0 : 1, S = setup(W, us, bonus), a = mine(W), b = theirs(W, n.id), m = newMatch(us ? b : a, us ? a : b, S, 1); return { F: factors(m, S, us), line: ['back', 'middle', 'front'].map((_, i) => [us, 1 - us].map(t => { const L = m.side(t).filter(q => !q.gk && (['CB LB RB', 'DM CM AM LM RM', 'LW RW ST'][i].includes(q.pos))); return L.length ? L.reduce((s, q) => s + rate(q.p, q.pos), 0) / L.length : 0; })) }; }
@@ -130,6 +144,6 @@ function person(W, pos, lv, age) { const p = makeSquad(lv, R() * 1e9 | 0, SURNAM
 const youth = (W, pos) => ({ ...person(W, pos, LEVELS[me(W).div] - 1.6, 17 + (R() * 3 | 0)), no: freeNo(W) });
 export const value = p => { const q = rate(p), a = p.age; return Math.max(20, Math.round(600 * 1.45 ** (q - 10) * (a < 21 ? 1.4 : a < 24 ? 1.25 : a < 29 ? 1 : a < 32 ? .65 : .3) / 10) * 10) * 1000; };
 function market(W) { const L = LEVELS[me(W).div]; W.mkt = Array.from({ length: 8 }, () => { const p = person(W, one(['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST']), L - 1 + R() * 2.2, 18 + (R() * R() * 15 | 0)); return { ...p, ask: Math.round(value(p) * (.95 + R() * .3) / 1e4) * 1e4 }; }); }
-export function buy(W, id) { const i = W.mkt.findIndex(p => p.id === id), p = W.mkt[i]; if (!p || W.money < p.ask || W.sq.length >= 28) return false; W.money -= p.ask; W.mkt.splice(i, 1); delete p.ask; p.no = freeNo(W); W.sq.push(p); return p; }
-export function sell(W, id) { const p = P(W, id); if (!p || W.sq.length <= 16 || p.pos === 'GK' && W.sq.filter(p => p.pos === 'GK').length < 2) return false; W.money += Math.round(value(p) * .85 / 1e4) * 1e4; W.sq = W.sq.filter(q => q !== p); if (W.xi.includes(id)) bestXi(W); return true; }
+export function buy(W, id) { const i = W.mkt.findIndex(p => p.id === id), p = W.mkt[i]; if (!p || W.money < p.ask || W.sq.length >= 28) return false; W.money -= p.ask; W.mkt.splice(i, 1); delete p.ask; p.no = freeNo(W); W.sq.push(p); fill(W); return p; }
+export function sell(W, id) { const p = P(W, id); if (!p || W.sq.length <= 16 || p.pos === 'GK' && W.sq.filter(p => p.pos === 'GK').length < 2) return false; W.money += Math.round(value(p) * .85 / 1e4) * 1e4; W.sq = W.sq.filter(q => q !== p); if (W.xi.includes(id)) bestXi(W); fill(W); return true; }
 export function mend(W) { return W && W.v === 1 && W.clubs?.length === 40 && W.sq?.length ? (W.know ??= {}, W.duty ??= {}, W.orders ??= {}, W.roles ??= {}, W.places ??= {}, W.train ??= 'rest', W.set = { ...START, ...W.set }, W.sq.forEach(fresh), W.mkt.forEach(fresh), learn(W), dress(W), tidy(W), W) : null; }
