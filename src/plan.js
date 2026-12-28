@@ -4,8 +4,8 @@ import { LEN, WID } from './sim.js';
 const { hypot, atan2, sin, cos, exp, abs, max, min, floor, PI } = Math, wrap = a => atan2(sin(a), cos(a)), clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = t => (t = clamp(t, 0, 1), t * t * (3 - 2 * t));
 const W = 8, SIG = 2.6, GP = Array.from({ length: W + 1 }, (_, i) => exp(-i * i / (2 * SIG * SIG))), H = 6, GH = Array.from({ length: H + 1 }, (_, i) => exp(-i * i / (2 * 2.2 * 2.2)));
 export class Plan {
-  constructor() { this.a = this.b = this.c = 0; this.m = Array.from({ length: 22 }, () => ({ watch: 0, t: 9, h: 0, on: 0 })); }
-  shift(n) { this.a -= n; this.b -= n; this.c -= n; }
+  constructor() { this.a = this.b = this.c = this.d = 0; this.roll = null; this.m = Array.from({ length: 22 }, () => ({ watch: 0, t: 9, h: 0, on: 0 })); }
+  shift(n) { this.a -= n; this.b -= n; this.c -= n; this.d -= n; }
   // same man, same half, no jump between two neighbouring frames
   ok(F, i, k, j) { const A = F[i], B = F[k]; return !!B && A.pl[j] === B.pl[j] && A.half === B.half && abs(A.p[j * 2] - B.p[j * 2]) < 2.6 && abs(A.p[j * 2 + 1] - B.p[j * 2 + 1]) < 2.6; }
   run(F, all) {   // all: nothing more will come, finish to the end
@@ -21,8 +21,18 @@ export class Plan {
       for (let e = max(0, i - 2); e <= min(n - 2, i + 3); e++) for (const a of F[e].acts) if (a[0] === j && (a[1] === 'kick' || a[1] === 'shot' || a[1] === 'punt' || a[1] === 'throw' || a[1] === 'head')) { const A = F[e], B = F[e + 1], d = atan2(B.p[45] - A.p[45], B.p[44] - A.p[44]); if (hypot(B.p[45] - A.p[45], B.p[44] - A.p[44]) > .2) h = v > 1.2 ? tv + clamp(wrap(d - tv), -.8, .8) : d; }
       const turn = own || q.gk ? .75 : .52; let d = wrap(h - M.h); if (abs(d) > 2.9 && M.sg) d = abs(d) * M.sg; if (abs(d) > .3) M.sg = Math.sign(d); M.h = same ? M.h + clamp(d * .6, -turn, turn) : h; g[j] = M.h; } }
     for (; this.c < (all ? n : this.b - H); this.c++) { const i = this.c, f = F[i], h = f.h = new Float32Array(22); for (let j = 0; j < 22; j++) { let w = GH[0], x = f.g[j]; for (const d of [-1, 1]) { let c = i; for (let e = 1; e <= H; e++) { if (c === i + d * (e - 1) && c + d >= 0 && c + d < n && F[c + d].g && this.ok(F, c, c + d, j)) c += d; x += F[c].g[j] * GH[e]; w += GH[e]; } } h[j] = x / w; } }
+    // The ball: it leaves from the foot that kicks it and arrives at the foot (or the hands) that takes it. The engine only knows circles around men.
+    const N = 6, P = i => F[i].p, free = i => i >= 0 && i < n && F[i].own < 0 && !F[i].stop, at = (i, j, o) => { const f = F[i], q = f.pl[j], c = cos(f.h[j]), d = sin(f.h[j]), l = lead(q); o[0] = f.s[j * 2] + c * (q.gk ? .34 : .5) - d * l; o[1] = f.s[j * 2 + 1] + d * (q.gk ? .34 : .5) + c * l; o[2] = q.gk ? .97 : 0; return o; }, T = [0, 0, 0];
+    for (; this.d < (all ? n : this.c - N - 2); this.d++) { const i = this.d, f = F[i], p = f.p, b = f.b = new Float32Array([p[44], p[45], p[46]]), Z = F[i - 1]; if (f.stop) {
+        if (Z && !Z.stop && Z.half === f.half) { const Y = F[i - 2], vx = Y ? (Z.b[0] - Y.b[0]) * 10 : 0, vy = Y ? (Z.b[1] - Y.b[1]) * 10 : 0, v = hypot(vx, vy), jump = hypot(p[44] - Z.p[44], p[45] - Z.p[45]) > 3, goal = (p[44] < 1 || p[44] > LEN - 1) && abs(p[45] - WID / 2) < 3.75 && v > 5; this.roll = v < 34 && Z.own < 0 && (jump || goal) ? { x: Z.b[0], y: Z.b[1], z: Z.b[2], vx, vy, vz: goal ? min(0, (Z.b[2] - (Y ? Y.b[2] : 0)) * 10) : 0, t: 0, goal, px: p[44], py: p[45] } : null; }
+        const R = this.roll; if (R) { R.t++; if (R.goal ? hypot(p[44] - R.px, p[45] - R.py) > 3 : R.t > 26) this.roll = null; else { R.x += R.vx * .1; R.y += R.vy * .1; R.z += R.vz * .1; R.vz -= .98; if (R.z <= 0) { R.z = 0; R.vz = R.vz < -2 ? -R.vz * .4 : 0; } const k = R.z > 0 ? .99 : .93; R.vx *= k; R.vy *= k; const net = R.goal ? 1.75 : 4.3; if (R.x < -net || R.x > LEN + net) { R.x = clamp(R.x, -net, LEN + net); R.vx *= -.08; R.vy *= .25; } if (R.y < -4.3 || R.y > WID + 4.3) { R.y = clamp(R.y, -4.3, WID + 4.3); R.vy *= -.15; } if (R.goal) R.y = clamp(R.y, WID / 2 - 3.55, WID / 2 + 3.55); b[0] = R.x; b[1] = R.y; b[2] = R.z; } } continue; }
+      this.roll = null; if (f.own >= 0) { at(i, f.own, b); continue; }
+      let q = i, e = i + 1; while (q > i - N && free(q - 1) && F[q - 1].half === f.half) q--; while (e < i + N + 1 && free(e)) e++;
+      if (q > 0 && !free(q - 1) && F[q - 1].own >= 0 && F[q - 1].half === f.half) { at(q, F[q - 1].own, T); if (hypot(T[0] - P(q)[44], T[1] - P(q)[45]) < 3.5) { const w = 1 - ease((i - q) / N); for (let k = 0; k < 3; k++) b[k] += (T[k] - P(q)[44 + k]) * w; } }
+      if (e < n && F[e].own >= 0 && !F[e].stop && F[e].half === f.half) { at(e, F[e].own, T); const u = P(e - 1), g = free(e - 2) && F[e - 2].k === F[e - 1].k ? P(e - 2) : u, w = ease(1 - (e - i) / (N + 1)); if (hypot(T[0] - u[44], T[1] - u[45]) < 5) for (let k = 0; k < 3; k++) b[k] += (T[k] - (2 * u[44 + k] - g[44 + k])) * w; } b[2] = max(0, b[2]); }
   }
 }
+export const lead = q => (q.p?.id ?? 0) % 4 ? .09 : -.09;      // which foot he likes
 // where a player is at a fractional frame: x, y, facing, vx, vy (m/s)
 export function where(F, j, at, o) {
   const n = F.length - 1; at = clamp(at, 0, n); let i = floor(at), t = at - i; while (i > 0 && !F[i].h) i--; const B = F[i], q = k => { const Z = F[clamp(i + k, 0, n)]; return Z.h && Z.pl[j] === B.pl[j] && Z.half === B.half && hypot(Z.s[j * 2] - B.s[j * 2], Z.s[j * 2 + 1] - B.s[j * 2 + 1]) < 2.4 * abs(k) ? Z : B; }, A = q(-1), C = q(1), D = q(2) === B ? C : q(2), t2 = t * t, t3 = t2 * t, w0 = -.5 * t3 + t2 - .5 * t, w1 = 1.5 * t3 - 2.5 * t2 + 1, w2 = -1.5 * t3 + 2 * t2 + .5 * t, w3 = .5 * t3 - .5 * t2, d0 = -1.5 * t2 + 2 * t - .5, d1 = 4.5 * t2 - 5 * t, d2 = -4.5 * t2 + 4 * t + .5, d3 = 1.5 * t2 - t, k = j * 2;
