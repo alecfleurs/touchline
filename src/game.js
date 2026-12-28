@@ -1,7 +1,7 @@
 // Touchline 2, the rules without any screen code: a small league, one squad, and tactics that decide matches for reasons one can see.
-import { FORMATIONS, DUTY, LEVELS, DIVISIONS, KEYS, SURNAMES, BASE, PLANS, WEIGHT, rate, fit, rng, makeSquad, pick, worldClubs } from './data.js';
+import { FORMATIONS, slotsOf, posAt, PLAIN, DUTY, LEVELS, DIVISIONS, KEYS, SURNAMES, BASE, PLANS, WEIGHT, rate, fit, rng, makeSquad, pick, worldClubs } from './data.js';
 import { Match, HOME, RISK } from './sim.js';
-export { FORMATIONS, DIVISIONS, DUTY, rate, fit, RISK };
+export { FORMATIONS, slotsOf, posAt, PLAIN, DIVISIONS, DUTY, rate, fit, RISK };
 const R = Math.random, clamp = (v, a, b) => v < a ? a : v > b ? b : v, sign = Math.sign, one = L => L[R() * L.length | 0], N10 = 10, ROUNDS = 18;
 
 // ---- tactics ---------------------------------------------------------------------------------------------------------------------
@@ -14,17 +14,19 @@ export const STYLES = {
   direct: { n: 'Direct', beats: 'press', why: 'Long balls go straight over the press', tac: { ...BASE, dir: 2, tem: 2 } } };
 export const DIALS = { men: ['Mentality', ['Defend', 'Normal', 'Attack']], way: ['Attack through', ['Middle', 'Both', 'Wings']], line: ['Defensive line', ['Deep', 'Normal', 'High']], eff: ['Effort', ['Low', 'Normal', 'Full']], tak: ['Tackling', ['Careful', 'Normal', 'Hard']] };
 export const START = { form: '4-3-3', style: 'pass', men: 1, way: 1, line: 1, eff: 1, tak: 1 };
-const AREA = {}; for (const [k, S] of Object.entries(FORMATIONS)) { const n = (...p) => S.filter(s => p.includes(s.pos)).length; AREA[k] = { mid: n('DM', 'CM', 'AM'), wide: n('LB', 'RB', 'LM', 'RM', 'LW', 'RW'), st: n('ST'), front: n('ST') + (n('LW', 'RW') && !n('AM') ? .5 : 0), cb: n('CB'), back: n('CB') + (n('DM') > 1 ? .5 : 0) }; }
-const NUM = ['no', 'one', 'two', 'three', 'four', 'five'], cap = s => s[0].toUpperCase() + s.slice(1), room = (f, b) => f >= b ? 1 : f <= b - 2 ? -1 : 0, lineFor = (l, style) => l === 1 || style === 'press' ? 0 : (style === 'pass') === (l === 2) ? 1 : -1;
+// orders for one man: name, choices. Every one of them changes what he does on the pitch.
+export const ORDERS = { pas: ['Passing', ['Short', 'Mixed', 'Long']], sho: ['Shooting', ['Rarely', 'Normal', 'Often']], dri: ['Dribbling', ['Rarely', 'Normal', 'Often']], wid: ['Side', ['Inside', 'Normal', 'Wide']], pre: ['Pressing', ['Hold', 'Normal', 'Press']], tak: ['Tackling', ['Careful', 'Normal', 'Hard']] };
+const AREA = {}, areaOf = S => { const n = (...p) => S.filter(s => p.includes(s.pos)).length; return { mid: n('DM', 'CM', 'AM'), wide: n('LB', 'RB', 'LM', 'RM', 'LW', 'RW'), st: n('ST'), front: n('ST') + (n('LW', 'RW') && !n('AM') ? .5 : 0), cb: n('CB'), back: n('CB') + (n('DM') > 1 ? .5 : 0) }; }, area = s => { for (const k in s.at) return areaOf(slotsOf(s.form, s.at)); return AREA[s.form] ??= areaOf(FORMATIONS[s.form]); };
+const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'], cap = s => s[0].toUpperCase() + s.slice(1), room = (f, b) => f >= b ? 1 : f <= b - 2 ? -1 : 0, lineFor = (l, style) => l === 1 || style === 'press' ? 0 : (style === 'pass') === (l === 2) ? 1 : -1;
 // How our plan suits theirs: five things one can see on the board. What is good for one side is just as bad for the other.
 export function suit(a, b) {
-  const A = AREA[a.form], B = AREA[b.form], L = [], add = (k, v, t) => L.push({ k, v, t }), S = STYLES, sb = S[a.style].beats === b.style ? 2 : S[b.style].beats === a.style ? -2 : 0;
+  const A = area(a), B = area(b), L = [], add = (k, v, t) => L.push({ k, v, t }), S = STYLES, sb = S[a.style].beats === b.style ? 2 : S[b.style].beats === a.style ? -2 : 0;
   add('Style', sb, sb > 0 ? S[a.style].why : sb < 0 ? S[b.style].why : a.style === b.style ? 'Both sides want to play the same way' : `${S[a.style].n} and ${S[b.style].n} do not hurt each other`);
   // attacking through one part of the pitch makes the numbers there count more, and the numbers elsewhere less
   const k = (x, w) => x.way === 1 ? 1 : x.way === w ? 1.75 : .4, m = sign(A.mid - B.mid), w = sign(A.wide - B.wide);
   add('Midfield', m * (k(a, 0) + k(b, 0)) / 2, m ? `${cap(NUM[A.mid])} against ${NUM[B.mid]} in central midfield` : 'Equal numbers in central midfield');
   add('Wings', w * 1.5 * (k(a, 2) + k(b, 2)) / 2, w ? `${cap(NUM[A.wide])} against ${NUM[B.wide]} on the wings` : 'Equal numbers on the wings');
-  const up = room(A.front, B.back), dn = room(B.front, A.back), v = up - dn; add('Penalty areas', v, !v ? 'Neither attack has more room than the other' : up > 0 ? `Your ${NUM[A.st]} strikers have only ${NUM[B.cb]} centre-backs to beat` : dn > 0 ? `Their ${NUM[B.st]} strikers have only ${NUM[A.cb]} centre-backs to beat` : up < 0 ? `Your lone striker faces ${NUM[B.cb]} centre-backs` : `Their lone striker faces ${NUM[A.cb]} centre-backs`);
+  const up = room(A.front, B.back), dn = room(B.front, A.back), v = up - dn; add('Penalty areas', v, !v ? 'Neither attack has more room than the other' : up > 0 ? `Your ${NUM[A.st]} striker${A.st === 1 ? ' has' : 's have'} only ${NUM[B.cb]} centre-backs to beat` : dn > 0 ? `Their ${NUM[B.st]} striker${B.st === 1 ? ' has' : 's have'} only ${NUM[A.cb]} centre-backs to beat` : up < 0 ? `Your ${A.st === 1 ? 'lone striker faces' : A.st ? NUM[A.st] + ' strikers face' : 'attack without a striker faces'} ${NUM[B.cb]} centre-backs` : `Their ${B.st === 1 ? 'lone striker faces' : B.st ? NUM[B.st] + ' strikers face' : 'attack without a striker faces'} ${NUM[A.cb]} centre-backs`);
   const x = lineFor(a.line, b.style), y = lineFor(b.line, a.style), l = x - y, hi = z => z.line === 2;
   add('Back line', l, !l ? 'Neither back line is a problem' : x > 0 ? hi(a) ? 'Your high line squeezes their passing' : 'Your deep line leaves no space behind it' : x < 0 ? hi(a) ? 'They can run in behind your high line' : 'Your deep line lets them pass as they like' : y < 0 ? hi(b) ? 'You can run in behind their high line' : 'Their deep line lets you pass as you like' : hi(b) ? 'Their high line squeezes your passing' : 'Their deep line leaves you no space behind it');
   return { L, sum: L.reduce((s, x) => s + x.v, 0) };
@@ -33,13 +35,13 @@ export const EDGE = { k: .044, max: .2 };
 const EVEN = { pass: .006, '4-1-2-1-2': .006 }, own = s => (EVEN[s.style] || 0) + (EVEN[s.form] || 0);      // measured: these two win a little less often than the others
 export const edge = (a, b) => 1 + own(a) - own(b) + clamp(suit(a, b).sum * EDGE.k / 2, -EDGE.max / 2, EDGE.max / 2);
 // practice: how well a side knows its style and its formation, 0 to 100. Rivals know theirs better in the higher divisions.
-export const BASEKNOW = [82, 75, 68, 60], drill = (know, s) => know ? ((know[s.style] ?? 40) + (know[s.form] ?? 40)) / 2 : 60, skill = k => (k - 60) * .0009, EFFORT = [-.022, 0, .022], LEGS = [.78, 1, 1.28], TIRE = .95;
+export const BASEKNOW = [82, 75, 68, 60], moved = s => Object.keys(s.at || {}).length, drill = (know, s) => know ? Math.max(20, ((know[s.style] ?? 40) + (know[s.form] ?? 40)) / 2 - 2.5 * moved(s)) : 60, skill = k => (k - 60) * .0009, EFFORT = [-.022, 0, .022], LEGS = [.78, 1, 1.28], TIRE = .95;
 export const tacOf = s => { const T = STYLES[s.style].tac; return { ...T, men: s.men + 1, lin: s.line, foc: [.7, 1, 1.3][s.way], pre: clamp(T.pre + ((s.eff ?? 1) - 1), 0, 2), tak: s.tak ?? 1 }; };
 // S: the two plans; S.know: what each side has practised; S.duty: our own duties by formation; S.own: our side
 export function apply(m, S) {
-  [0, 1].forEach(t => { const T = m.teams[t], s = S[t]; m.setTactics(t, tacOf(s)); T.edge = edge(s, S[1 - t]) + (S.bonus?.[t] || 0) + skill(S.know?.[t] ?? 60) + EFFORT[s.eff ?? 1]; T.tire = TIRE * LEGS[s.eff ?? 1]; if (T.form !== s.form) m.setForm(t, s.form); const D = S.duty?.[t]?.[s.form]; if (D) T.duty = [...D]; }); for (const q of m.players) m.feel(q);
+  [0, 1].forEach(t => { const T = m.teams[t], s = S[t]; if (S.book && t === S.own) S.know[t] = drill(S.book, s); T.at = s.at || {}; T.roles = S.roles?.[t] || {}; m.setTactics(t, tacOf(s)); T.edge = edge(s, S[1 - t]) + (S.bonus?.[t] || 0) + skill(S.know?.[t] ?? 60) + EFFORT[s.eff ?? 1]; T.tire = TIRE * LEGS[s.eff ?? 1]; if (T.form !== s.form) m.setForm(t, s.form); const D = S.duty?.[t]?.[s.form]; if (D) T.duty = [...D]; m.arrange(t, s.at, S.orders?.[t]); }); for (const q of m.players) m.feel(q);
 }
-export const sheetOf = (name, set, xi, bench, duty) => ({ name, form: set.form, xi, bench, duty: duty || FORMATIONS[set.form].map(s => DUTY[s.pos]), tac: tacOf(set) });
+export const sheetOf = (name, set, xi, bench, duty) => ({ name, form: set.form, xi, bench, at: set.at, duty: duty || slotsOf(set.form, set.at).map(s => DUTY[s.pos]), tac: tacOf(set) });
 export function newMatch(a, b, S, seed, opt) { const m = new Match(a, b, seed, { lift: .5, merit: 1, ...opt }); apply(m, S); return m; }
 // What speaks for us and against us right now, in percent of playing strength. The same numbers the engine works with.
 export function factors(m, S, us) {
@@ -54,17 +56,22 @@ const man = p => ({ ...p, mul: 1, en0: Math.max(.3, (p.con ?? 93) / 100) });
 export const me = W => W.clubs[0], P = (W, i) => W.sq.find(p => p.id === i), ready = p => !p.inj && !p.ban;
 // what a man is worth today in a place: tired legs count
 export const today = (p, pos = p.pos) => rate(p, pos) * (.69 + .31 * (p.con ?? 100) / 100);
-export function bestXi(W, form = W.set.form) { const free = W.sq.filter(ready), sq = (free.length >= 11 ? free : W.sq).map(p => ({ ...p, a: Object.fromEntries(Object.entries(p.a).map(([k, v]) => [k, v * (.7 + .3 * p.con / 100)])) })); W.xi = pick(sq, form).xi.map(p => p.id); }
+export const shape = W => slotsOf(W.set.form, W.set.at);
+export function bestXi(W) { const free = W.sq.filter(ready), sq = (free.length >= 11 ? free : W.sq).map(p => ({ ...p, a: Object.fromEntries(Object.entries(p.a).map(([k, v]) => [k, v * (.7 + .3 * p.con / 100)])) })); W.xi = pick(sq, shape(W)).xi.map(p => p.id); }
 // whoever cannot play leaves the eleven, the best free man for his place comes in. Returns the names.
 export function tidy(W) {
   if (W.xi.length !== 11 || new Set(W.xi).size !== 11 || W.xi.some(i => !P(W, i))) { bestXi(W); return []; } const out = [];
-  W.xi.forEach((id, i) => { const p = P(W, id); if (ready(p)) return; const pos = FORMATIONS[W.set.form][i].pos, c = W.sq.filter(q => ready(q) && !W.xi.includes(q.id)).sort((a, b) => today(b, pos) - today(a, pos))[0]; if (c) { W.xi[i] = c.id; out.push([p, c]); } }); return out;
+  W.xi.forEach((id, i) => { const p = P(W, id); if (ready(p)) return; const pos = shape(W)[i].pos, c = W.sq.filter(q => ready(q) && !W.xi.includes(q.id)).sort((a, b) => today(b, pos) - today(a, pos))[0]; if (c) { W.xi[i] = c.id; out.push([p, c]); } }); return out;
 }
-export const power = W => W.xi.reduce((s, i, k) => s + rate(P(W, i), FORMATIONS[W.set.form][k].pos), 0) / 11, legs = W => W.xi.reduce((s, i) => s + P(W, i).con, 0) / 11;
+export const power = W => W.xi.reduce((s, i, k) => s + rate(P(W, i), shape(W)[k].pos), 0) / 11, legs = W => W.xi.reduce((s, i) => s + P(W, i).con, 0) / 11;
+// moving a place: [d, y], or null for back to the formation. The man there becomes what the place is.
+export function move(set, duty, i, to) { const at = { ...set.at }, S = FORMATIONS[set.form]; if (to && Math.hypot(to[0] - S[i].d, (to[1] - S[i].y) * .9) < .06) to = null; if (to) at[i] = [Math.round(clamp(to[0], 0, 1) * 100) / 100, Math.round(clamp(to[1], .04, .96) * 100) / 100]; else delete at[i]; set.at = at; duty[i] = DUTY[slotsOf(set.form, at)[i].pos]; }
+export const form = (W, set, f) => { (W.places ??= {})[set.form] = set.at || {}; set.form = f; set.at = { ...W.places[f] }; };
+export const order = (O, id, k, v) => { const o = { ...PLAIN, ...O[id], [k]: v }; if (Object.keys(PLAIN).every(k => o[k] === PLAIN[k])) delete O[id]; else O[id] = o; };
 export const dutyOf = (W, form = W.set.form) => W.duty[form] ??= FORMATIONS[form].map(s => DUTY[s.pos]);
 export const mine = W => { const L = W.sq.filter(p => !W.xi.includes(p.id) && ready(p)).sort((a, b) => today(b) - today(a)), k = L.find(p => p.pos === 'GK'); return { ...sheetOf(me(W).name, W.set, W.xi.map(i => man(P(W, i))), [...(k ? [k] : []), ...L.filter(p => p.pos !== 'GK')].slice(0, 9).map(man), dutyOf(W)), human: 1 }; };
 export function theirs(W, id) { const c = W.clubs[id], sq = makeSquad(c.lv, W.season * 1000 + id * 17 + W.seed % 997); const { xi, bench } = pick(sq, c.set.form); return sheetOf(c.name, c.set, xi.map(man), bench.map(man)); }
-export const setup = (W, us, bonus) => { const n = next(W), S = []; S[us] = { ...START, ...W.set }; S[1 - us] = { ...START, ...W.clubs[n.id].set }; S.own = us; S.know = []; S.know[us] = drill(W.know, W.set); S.know[1 - us] = BASEKNOW[me(W).div]; S.bonus = [0, 0]; S.bonus[us] = bonus; S.duty = []; S.duty[us] = W.duty; return S; };
+export const setup = (W, us, bonus) => { const n = next(W), S = []; S[us] = { ...START, ...W.set }; S[1 - us] = { ...START, ...W.clubs[n.id].set }; S.own = us; S.know = []; S.know[us] = drill(W.know, W.set); S.know[1 - us] = BASEKNOW[me(W).div]; S.bonus = [0, 0]; S.bonus[us] = bonus; S.duty = []; S.duty[us] = structuredClone(W.duty); S.book = W.know; S.orders = []; S.orders[us] = structuredClone(W.orders); S.roles = []; S.roles[us] = { ...W.roles }; return S; };
 export function preview(W, bonus) { const n = next(W), us = n.home ? 0 : 1, S = setup(W, us, bonus), a = mine(W), b = theirs(W, n.id), m = newMatch(us ? b : a, us ? a : b, S, 1); return { F: factors(m, S, us), line: ['back', 'middle', 'front'].map((_, i) => [us, 1 - us].map(t => { const L = m.side(t).filter(q => !q.gk && (['CB LB RB', 'DM CM AM LM RM', 'LW RW ST'][i].includes(q.pos))); return L.length ? L.reduce((s, q) => s + rate(q.p, q.pos), 0) / L.length : 0; })) }; }
 const plan = r => ({ form: FORMS[r() * FORMS.length | 0], style: Object.keys(STYLES)[r() * 4 | 0], men: 1, way: r() * 3 | 0, line: [1, 1, 0, 2][r() * 4 | 0], eff: 1, tak: 1 });
 const fresh = p => Object.assign(p, { con: p.con ?? 100, inj: p.inj || 0, ban: p.ban || 0, yc: p.yc || 0, xp: p.xp || 0, s: p.s || { m: 0, g: 0, as: 0 } });
@@ -81,7 +88,7 @@ export function restart(W) {
 }
 export function rename(W, id, name, no) { const p = P(W, id); name = String(name).replace(/\s+/g, ' ').trim().slice(0, 24); if (!p || !name) return false; p.name = name; no = Math.round(no); if (no >= 1 && no <= 99 && no !== p.no) { const q = W.sq.find(x => x !== p && x.no === no); if (q) q.no = p.no; p.no = no; } return true; }
 export function newWorld(old) {
-  const seed = R() * 1e9 | 0, r = rng(seed), W = { v: 1, seed, season: 1, round: 0, money: 800000, set: { ...START }, xi: [], sq: [], mkt: [], res: [], last: null, won: 0, hist: [], train: 'rest', know: {}, duty: {} }, pool = worldClubs(seed); let my = { name: 'Belgrade Kites', code: 'KIT', c1: '#e8381b', c2: '#ffffff', sh: '#1b1b22', badge: { s: 0, y: 0 } }, div = 3;
+  const seed = R() * 1e9 | 0, r = rng(seed), W = { v: 1, seed, season: 1, round: 0, money: 800000, set: { ...START }, xi: [], sq: [], mkt: [], res: [], last: null, won: 0, hist: [], train: 'rest', know: {}, duty: {}, orders: {}, roles: {}, places: {} }, pool = worldClubs(seed); let my = { name: 'Belgrade Kites', code: 'KIT', c1: '#e8381b', c2: '#ffffff', sh: '#1b1b22', badge: { s: 0, y: 0 } }, div = 3;
   const o = old && old.v === 2 && old.clubs?.[old.me]; if (o?.sq?.length >= 16) { my = { name: o.name, code: o.code, c1: o.c1, c2: o.c2, sh: o.sh, pat: o.pat, badge: o.badge }; div = Math.max(0, old.div.findIndex(L => L.includes(old.me))); W.sq = o.sq.map(p => ({ id: p.id, name: p.name, pos: p.pos, age: p.age, no: p.no, a: { ...p.a } })); if (FORMS.includes(old.t?.form)) W.set.form = old.t.form; } else W.sq = makeSquad(LEVELS[3] + .3, seed % 9973, SURNAMES).map((p, i) => ({ ...p, no: i + 1 }));
   W.clubs = [{ ...my, div }]; for (const c of pool.filter(c => c.name !== my.name)) { const d = [0, 1, 2, 3].find(d => W.clubs.filter(x => x.div === d).length < N10); if (d === undefined) break; W.clubs.push({ name: c.name, code: c.code, c1: c.c1, c2: c.c2, sh: c.sh, pat: c.pat, badge: c.badge, div: d, lv: LEVELS[d] + (r() - .5) * 1.7, set: plan(r) }); }
   W.sq.forEach(fresh); learn(W); bestXi(W); season(W); market(W); dress(W); W.s0 = photo(W); return W;
@@ -125,4 +132,4 @@ export const value = p => { const q = rate(p), a = p.age; return Math.max(20, Ma
 function market(W) { const L = LEVELS[me(W).div]; W.mkt = Array.from({ length: 8 }, () => { const p = person(W, one(['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST']), L - 1 + R() * 2.2, 18 + (R() * R() * 15 | 0)); return { ...p, ask: Math.round(value(p) * (.95 + R() * .3) / 1e4) * 1e4 }; }); }
 export function buy(W, id) { const i = W.mkt.findIndex(p => p.id === id), p = W.mkt[i]; if (!p || W.money < p.ask || W.sq.length >= 28) return false; W.money -= p.ask; W.mkt.splice(i, 1); delete p.ask; p.no = freeNo(W); W.sq.push(p); return p; }
 export function sell(W, id) { const p = P(W, id); if (!p || W.sq.length <= 16 || p.pos === 'GK' && W.sq.filter(p => p.pos === 'GK').length < 2) return false; W.money += Math.round(value(p) * .85 / 1e4) * 1e4; W.sq = W.sq.filter(q => q !== p); if (W.xi.includes(id)) bestXi(W); return true; }
-export function mend(W) { return W && W.v === 1 && W.clubs?.length === 40 && W.sq?.length ? (W.know ??= {}, W.duty ??= {}, W.train ??= 'rest', W.set = { ...START, ...W.set }, W.sq.forEach(fresh), W.mkt.forEach(fresh), learn(W), dress(W), tidy(W), W) : null; }
+export function mend(W) { return W && W.v === 1 && W.clubs?.length === 40 && W.sq?.length ? (W.know ??= {}, W.duty ??= {}, W.orders ??= {}, W.roles ??= {}, W.places ??= {}, W.train ??= 'rest', W.set = { ...START, ...W.set }, W.sq.forEach(fresh), W.mkt.forEach(fresh), learn(W), dress(W), tidy(W), W) : null; }

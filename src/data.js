@@ -18,6 +18,12 @@ export const FORMATIONS = {
   '3-4-3':   f('GK,0,.5 CB,.02,.24 CB,0,.5 CB,.02,.76 LM,.42,.06 CM,.42,.37 CM,.42,.63 RM,.42,.94 LW,.9,.18 ST,1,.5 RW,.9,.82'),
   '4-1-4-1': f('GK,0,.5 LB,.05,.1 CB,0,.36 CB,0,.64 RB,.05,.9 DM,.27,.5 LM,.58,.1 CM,.52,.37 CM,.52,.63 RM,.58,.9 ST,1,.5'),
 };
+// where a man stands decides what he is: d 0 (back line) to 1 (front line), y 0 (left) to 1 (right)
+export const posAt = (d, y) => { const s = y < .24 ? 0 : y > .76 ? 2 : 1; return (d < .3 ? ['LB', d < .14 ? 'CB' : 'DM', 'RB'] : d < .4 ? ['LM', 'DM', 'RM'] : d < .64 ? ['LM', 'CM', 'RM'] : d < .84 ? ['LW', 'AM', 'RW'] : ['LW', 'ST', 'RW'])[s]; };
+// a formation with the places the manager has moved: at = { slot: [d, y] }
+export const slotsOf = (form, at) => FORMATIONS[form].map((s, i) => at?.[i] && i ? { pos: posAt(...at[i]), d: at[i][0], y: at[i][1] } : s);
+// what one man is told, 1 is the normal way; mk: the opponent he sticks to (his id)
+export const PLAIN = { pas: 1, sho: 1, dri: 1, wid: 1, pre: 1, tak: 1, mk: 0 };
 export const DUTY = { GK: 0, CB: 0, LB: 1, RB: 1, DM: 0, CM: 1, AM: 2, LM: 1, RM: 1, LW: 2, RW: 2, ST: 2 };
 export const DUTIES = ['Defend', 'Support', 'Attack'];
 
@@ -87,7 +93,7 @@ export function makeSquad(level, seed, names = SUR) {
 }
 // Best eleven and seven on the bench for a formation
 export function pick(squad, form) {
-  const slots = FORMATIONS[form], left = [...squad], xi = [];
+  const slots = Array.isArray(form) ? form : FORMATIONS[form], left = [...squad], xi = [];
   const order = slots.map((s, i) => i).sort((a, b) => squad.filter(p => fit(p, slots[a].pos) >= .98).length - squad.filter(p => fit(p, slots[b].pos) >= .98).length);
   for (const i of order) { left.sort((a, b) => rate(b, slots[i].pos) - rate(a, slots[i].pos)); xi[i] = left.shift(); }
   const bench = []; const take = fn => { const c = left.filter(fn).sort((a, b) => rate(b) - rate(a))[0]; if (c) bench.push(left.splice(left.indexOf(c), 1)[0]); };
