@@ -1,6 +1,6 @@
 // The match seen from above. Between chances: where everybody stands on average and who passes to whom. At a chance: the real move, played out.
 import { Plan } from './plan.js';
-import { rgb } from './kit.js';
+import { rgb, short, far } from './kit.js';
 const LEN = 105, WID = 68, { PI, hypot, min, max, abs, exp, sin, cos, floor } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t, ease = t => (t = clamp(t, 0, 1), t * t * (3 - 2 * t));
 const cat = (a, b, c, d, t) => b + .5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
 export const GRASS = ['#2c8a55', '#308f59'], CHALK = 'rgba(255,255,255,.72)';
@@ -13,13 +13,18 @@ export function pitch(g, k) {
     g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(-2.2, 30.34, 2.2, 7.32); g.strokeStyle = '#ffffff'; box(-2.2, 30.34, 2.2, 7.32); g.strokeStyle = CHALK; g.restore(); }
 }
 export const legCol = e => e > .75 ? '#7df0a8' : e > .62 ? '#ffd84a' : e > .55 ? '#ff9a3c' : '#ff4a36';
+// the pattern of the shirt, inside the circle
+function cloth(g, x, y, r, K) {
+  g.save(); g.beginPath(); g.arc(x, y, r, 0, 7); g.clip(); g.fillStyle = K.second; const b = (a, c, w, h) => g.fillRect(x + a * r, y + c * r, w * r, h * r);
+  if (K.pat === 'stripes') { b(-.78, -1, .36, 2); b(.42, -1, .36, 2); } else if (K.pat === 'hoops') { b(-1, -.8, 2, .34); b(-1, .46, 2, .34); } else if (K.pat === 'halves') b(0, -1, 1, 2); else if (K.pat === 'yoke') b(-1, -1, 2, .52); else if (K.pat === 'band') b(-1, .42, 2, .4); else if (K.pat === 'sash') { g.translate(x, y); g.rotate(-PI / 4); g.fillRect(-r * 1.2, r * .32, r * 2.4, r * .42); } g.restore();
+}
 export function token(g, x, y, r, kit, no, o = {}) {
   g.fillStyle = 'rgba(8,38,22,.32)'; g.beginPath(); g.ellipse(x + r * .1, y + r * .22, r * 1.04, r, 0, 0, 7); g.fill();
   if (o.h !== undefined) { g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(x + cos(o.h) * r * 1.5, y + sin(o.h) * r * 1.5); g.arc(x, y, r * 1.05, o.h + .6, o.h - .6, true); g.fill(); }
-  g.fillStyle = kit.c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.lineWidth = r * .17; g.strokeStyle = o.lit ? '#ffffff' : kit.k === '#ffffff' ? 'rgba(255,255,255,.75)' : 'rgba(16,24,40,.62)'; g.stroke();
+  g.fillStyle = kit.c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); if (kit.pat) cloth(g, x, y, r, kit); g.lineWidth = r * .17; g.strokeStyle = o.lit ? '#ffffff' : kit.k === '#ffffff' ? 'rgba(255,255,255,.75)' : 'rgba(16,24,40,.62)'; g.stroke();
   if (o.en !== undefined) { g.lineWidth = r * .24; g.strokeStyle = 'rgba(8,38,22,.45)'; g.beginPath(); g.arc(x, y, r * 1.2, 0, 7); g.stroke(); g.strokeStyle = legCol(o.en); g.beginPath(); g.arc(x, y, r * 1.2, -PI / 2, -PI / 2 + PI * 2 * clamp(o.en, .04, 1)); g.stroke(); }      // the ring shows what is left in his legs
   if (o.yel) { g.fillStyle = '#ffd21f'; g.fillRect(x + r * .72, y - r * 1.5, r * .55, r * .78); } if (o.inj) { g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x - r, y - r, r * .62, 0, 7); g.fill(); g.fillStyle = '#d6281c'; g.fillRect(x - r * 1.42, y - r * 1.14, r * .84, r * .28); g.fillRect(x - r * 1.14, y - r * 1.42, r * .28, r * .84); }
-  g.fillStyle = kit.k; g.font = `700 ${r * 1.16}px SC, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(no, x, y + r * .07);
+  g.font = `700 ${r * 1.16}px SC, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; if (kit.pat) { g.lineJoin = 'round'; g.lineWidth = r * .42; g.strokeStyle = kit.c; g.strokeText(no, x, y + r * .07); } g.fillStyle = kit.k; g.fillText(no, x, y + r * .07);
 }
 export function label(g, t, x, y, s, k = 1) { g.font = `600 ${s}px SC, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = s * .3; g.strokeStyle = `rgba(14,58,34,${.8 * k})`; g.strokeText(t, x, y); g.fillStyle = `rgba(255,255,255,${k})`; g.fillText(t, x, y); }
 const KEY = e => e.type === 'goal' || e.type === 'shot' && (e.res === 'goal' || e.mode === 'pen' || e.xg > .14 || e.res === 'post' || e.res === 'save' && e.xg > .1);
@@ -28,9 +33,12 @@ const KEY = e => e.type === 'goal' || e.type === 'shot' && (e.res === 'goal' || 
 export class View {
   constructor(cv, m, us, kits, H) {
     Object.assign(this, { cv, g: cv.getContext('2d'), m, us, kits, H }); this.F = []; this.q = []; this.speed = 1; this.run = false; this.mode = 'map'; this.t = 0; this.clip = null; this.blend = 0; this.pos = null; this.cam = { x: 52.5, y: 34, z: 1 };
-    this.cnt = new Map(); this.path = []; this.b = { x: 52.5, y: 34 }; this.hop = null; this.mom = []; this.puff = []; this.sum = new Float32Array(44); this.minute = 0; this.last = 0; this.size(); this.record(); this.aim(true);
+    this.cnt = new Map(); this.path = []; this.b = { x: 52.5, y: 34 }; this.hop = null; this.mom = []; this.puff = []; this.sum = new Float32Array(44); this.minute = 0; this.last = 0; this.names = true; this.held = null; this.shown = this.snap(); this.size(); this.record(); this.aim(true);
   }
   size() { const r = this.cv.getBoundingClientRect(), d = min(devicePixelRatio || 1, 2.5); this.w = max(50, r.width); this.h = max(50, r.height); if (this.cv.width !== Math.round(this.w * d) || this.cv.height !== Math.round(this.h * d)) { this.cv.width = Math.round(this.w * d); this.cv.height = Math.round(this.h * d); } this.d = d; this.k = min(this.w / 111, this.h / 71.5); }
+  // The engine is up to a minute ahead of the picture. `shown` is what the viewer has seen: score, statistics, clock. Screens read only this.
+  snap() { const m = this.m; return { score: [...m.score], st: m.teams.map(t => ({ ...t.st })), min: m.minute() }; }
+  release() { if (this.held) { this.mom.push(this.held); this.held = null; } this.shown = this.snap(); }
   // ---- the engine
   record() {
     const m = this.m, p = new Float32Array(47); let off = 0; m.players.forEach((q, i) => { p[i * 2] = q.x; p[i * 2 + 1] = q.y; if (q.off) off |= 1 << i; }); p[44] = m.ball.x; p[45] = m.ball.y; p[46] = m.ball.z; if (!this.pl || this.pl.some((q, i) => q !== m.players[i])) this.pl = [...m.players];
@@ -46,7 +54,7 @@ export class View {
       let stop = false; const news = m.events.slice(this.seen || 0); this.seen = m.events.length; for (const e of news) { side += e.type === 'shot' ? e.team ? -60 : 60 : 0; this.q.push(e); if (KEY(e) && (!key || e.type === 'goal' || e.t - key.e.t < 6)) { if (!key) key = { e, at: this.F.length }; key.to = e; tail = e.type === 'goal' || e.res === 'goal' ? 26 : 20; } if (e.type === 'half' || e.type === 'full') stop = true; }
       if (stop) break; if (key && !tail) break;
     }
-    this.mom.push({ v: clamp(side / 260, -1, 1) * (this.us ? -1 : 1), min: n0 }); for (const [k, v] of this.cnt) v < .3 ? this.cnt.delete(k) : this.cnt.set(k, v * .94); this.mean = Array.from(S, v => v / max(1, n)); this.path.push(...seq.slice(-3)); if (this.path.length > 4) this.path.splice(0, this.path.length - 4); this.aim(); this.minute = m.minute();
+    this.held = { v: clamp(side / 260, -1, 1) * (this.us ? -1 : 1), min: n0 }; for (const [k, v] of this.cnt) v < .3 ? this.cnt.delete(k) : this.cnt.set(k, v * .94); this.mean = Array.from(S, v => v / max(1, n)); this.path.push(...seq.slice(-3)); if (this.path.length > 4) this.path.splice(0, this.path.length - 4); this.aim(); this.minute = m.minute();
     if (key) { const at = key.at, a = max(0, at - 50), L = this.F.slice(a, this.F.length).filter(f => f.half === key.e.half); if (L.length > 25) { const P = new Plan(); P.run(L, true); this.clip = { L, e: key.e, to: key.to, shot: at - a, t: 0, said: 0, hold: 0, cue: -1, goal: false }; } }
   }
   me(x, y) { return this.us ? [LEN - x, WID - y] : [x, y]; }        // our side always plays to the right
@@ -56,11 +64,11 @@ export class View {
     this.to = T; if (now || !this.pos) this.pos = [...T];
   }
   frame(ts) { const dt = min(.05, (ts - (this.last || ts)) / 1000); this.last = ts; if (this.run) this.tick(dt * this.speed); this.move(dt * (this.run ? this.speed : 1)); this.draw(); }
-  say(t = Infinity) { while (this.q.length && this.q[0].t <= t) this.H.event(this.q.shift()); }
+  say(t = Infinity) { while (this.q.length && this.q[0].t <= t) { const e = this.q.shift(); if (e.type === 'goal') this.shown.score = [...e.score]; this.H.event(e); } }
   tick(dt) {
-    const c = this.clip; if (this.mode === 'map') { this.t -= dt; if (this.t > 0) return; if (c) { this.say(c.e.t - 5); this.mode = 'in'; this.t = .75; this.H.chance?.(c.e); return; } this.say(); if (this.m.over) { this.run = false; this.H.end(); return; } if (this.m.half === 2 && !this.ht) { this.ht = 1; this.run = false; this.H.half(); return; } this.next(); this.H.minute(this.m.minute()); if (!this.run) return; this.t = this.clip ? .45 : .72; return; }
+    const c = this.clip; if (this.mode === 'map') { this.t -= dt; if (this.t > 0) return; if (c) { this.say(c.e.t - 5); this.shown.min = c.e.min; this.mode = 'in'; this.t = .75; this.H.chance?.(c.e); return; } this.say(); this.release(); if (this.m.over) { this.run = false; this.H.end(); return; } if (this.m.half === 2 && !this.ht) { this.ht = 1; this.run = false; this.H.half(); return; } this.next(); this.H.minute(this.shown.min); if (!this.run) return; this.t = this.clip ? .45 : .72; return; }
     if (this.mode === 'in') { this.t -= dt; this.blend = ease(1 - this.t / .75); if (this.t <= 0) { this.mode = 'clip'; this.blend = 1; } return; }
-    if (this.mode === 'clip') { const n = c.L.length - 1, near = c.t > c.shot - 6 && c.t < c.shot + 9; c.t = min(n, c.t + dt * (near ? 9 : 13.5)); for (let i = c.cue + 1; i <= c.t; i++) for (const a of c.L[i].acts) this.H.act?.(a[1], c.L[i]); c.cue = floor(c.t); if (c.t > 14 && !c.said) { c.said = 1; this.H.live?.(); } if (!c.goal && c.to.type === 'goal' && c.t >= c.L.length - 26) { c.goal = true; this.H.goal(c.to); this.burst(c.to.team); } if (c.t >= n) { c.hold += dt; if (c.hold > (c.goal ? 1.7 : .7)) { this.mode = 'out'; this.t = .7; this.say(); this.hop = null; const f = c.L.at(-1), [x, y] = this.me(f.b[0], f.b[1]); this.b = { x, y }; } } return; }
+    if (this.mode === 'clip') { const n = c.L.length - 1, near = c.t > c.shot - 6 && c.t < c.shot + 9; c.t = min(n, c.t + dt * (near ? 9 : 13.5)); for (let i = c.cue + 1; i <= c.t; i++) for (const a of c.L[i].acts) this.H.act?.(a[1], c.L[i]); c.cue = floor(c.t); if (c.t > 14 && !c.said) { c.said = 1; this.H.live?.(); } if (!c.goal && c.to.type === 'goal' && c.t >= c.L.length - 26) { c.goal = true; this.shown.score = [...c.to.score]; this.H.goal(c.to); this.burst(c.to.team); } if (c.t >= n) { c.hold += dt; if (c.hold > (c.goal ? 1.7 : .7)) { this.mode = 'out'; this.t = .7; this.say(); this.release(); this.H.minute2?.(); this.hop = null; const f = c.L.at(-1), [x, y] = this.me(f.b[0], f.b[1]); this.b = { x, y }; } } return; }
     this.t -= dt; this.blend = ease(this.t / .7); if (this.t <= 0) { this.mode = 'map'; this.blend = 0; this.clip = null; this.t = .3; }
   }
   move(dt) {
@@ -81,10 +89,10 @@ export class View {
     // the way of the ball
     if (c && B === 1) { const i = floor(c.t), hot = c.t >= c.shot - 1 && c.t < c.shot + 14, n = hot ? 9 : 5; g.lineCap = 'round'; let [px, py] = [bx, by]; for (let e = 0; e < n; e++) { const q = c.L[i - e]; if (!q) break; const [x, y] = this.me(q.b[0], q.b[1]); if (hypot(x - px, y - py) > 6) break; g.strokeStyle = `rgba(255,255,255,${(1 - e / n) * (hot ? .75 : .35)})`; g.lineWidth = (hot ? .75 : .5) * (1 - e / n) + .1; g.beginPath(); g.moveTo(px, py - (e ? 0 : bz * .5)); g.lineTo(x, y); g.stroke(); px = x; py = y; } }
     const own = c && B > .5 ? f.own : this.hop?.j ?? -1, ord = [...Array(22).keys()].filter(j => !(off >> j & 1)).sort((a, b) => Y[a] - Y[b]); for (const j of ord) { const q = pl[j], K = this.kits[q.team]; if (j === own) { g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = R * .16; g.beginPath(); g.arc(X[j], Y[j], R * 1.42, 0, 7); g.stroke(); } token(g, X[j], Y[j], R, q.gk ? K.gk2 : K, q.no ??= q.p.no || j % 11 + 1, { h: c && B === 1 && q.team !== this.us ? Hh[j] : undefined, en: q.team === this.us && !q.gk ? q.en : undefined, yel: q.yellow, inj: q.inj }); }
-    const big = k > 5.4; if (c ? B > .6 : big) for (const j of ord) { const q = pl[j]; if (c && (j !== own && q.name !== c.e.who || q.name !== c.e.who && q.gk) || !c && q.team !== this.us) continue; label(g, q.name.replace(/^.\. /, ''), X[j], Y[j] + R * 1.95, max(1.9, 10.5 / s)); }
+    const big = k > 5.4 && this.names; if (c ? B > .6 : big) for (const j of ord) { const q = pl[j]; if (c && (j !== own && q.name !== c.e.who || q.name !== c.e.who && q.gk) || !c && q.team !== this.us) continue; label(g, short(q.name), X[j], Y[j] + R * 1.95, max(1.9, 10.5 / s)); }
     const r = max(.75, 3.3 / s); g.fillStyle = 'rgba(8,38,22,.4)'; g.beginPath(); g.ellipse(bx + bz * .3, by + r * .35 + bz * .1, r * 1.1, r * .9, 0, 0, 7); g.fill(); g.fillStyle = '#ffffff'; g.strokeStyle = '#101828'; g.lineWidth = r * .28; g.beginPath(); g.arc(bx, by - bz * .55, r * (1 + min(6, bz) * .09), 0, 7); g.fill(); g.stroke();
     for (const p of this.puff) { g.globalAlpha = clamp(1.6 - p.t, 0, 1); g.fillStyle = p.c; g.save(); g.translate(p.x, p.y); g.rotate(p.r + p.t * 4); g.fillRect(-.55, -.3, 1.1, .6); g.restore(); } g.globalAlpha = 1;
   }
   hit(px, py) { const s = this.k * this.cam.z, x = (px - this.w / 2) / s + this.cam.x, y = (py - this.h / 2) / s + this.cam.y; let b = null, d = 5; if (this.mode === 'map') this.m.players.forEach((q, j) => { if (q.off || q.team !== this.us) return; const h = hypot(this.pos[j * 2] - x, this.pos[j * 2 + 1] - y); if (h < d) { d = h; b = q; } }); return b; }
-  skip() { this.clip = null; this.mode = 'map'; this.blend = 0; const stop = this.m.half; while (!this.m.over && this.m.half === stop) { this.next(); this.clip = null; } this.say(); this.t = 0; this.H.minute(this.m.minute()); this.pos = [...this.to]; }
+  skip() { this.say(); this.release(); this.clip = null; this.mode = 'map'; this.blend = 0; const stop = this.m.half; while (!this.m.over && this.m.half === stop) { this.next(); this.clip = null; this.say(); this.release(); } this.t = 0; this.H.minute(this.m.minute()); this.pos = [...this.to]; }
 }

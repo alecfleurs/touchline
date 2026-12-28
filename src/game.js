@@ -29,7 +29,6 @@ export function suit(a, b) {
   add('Back line', l, !l ? 'Neither back line is a problem' : x > 0 ? hi(a) ? 'Your high line squeezes their passing' : 'Your deep line leaves no space behind it' : x < 0 ? hi(a) ? 'They can run in behind your high line' : 'Your deep line lets them pass as they like' : y < 0 ? hi(b) ? 'You can run in behind their high line' : 'Their deep line lets you pass as you like' : hi(b) ? 'Their high line squeezes your passing' : 'Their deep line leaves you no space behind it');
   return { L, sum: L.reduce((s, x) => s + x.v, 0) };
 }
-export const word = s => s >= 3.5 ? 'Excellent' : s >= 1.25 ? 'Good' : s > -1.25 ? 'Even' : s > -3.5 ? 'Poor' : 'Bad';
 export const EDGE = { k: .044, max: .2 };
 const EVEN = { pass: .006, '4-1-2-1-2': .006 }, own = s => (EVEN[s.style] || 0) + (EVEN[s.form] || 0);      // measured: these two win a little less often than the others
 export const edge = (a, b) => 1 + own(a) - own(b) + clamp(suit(a, b).sum * EDGE.k / 2, -EDGE.max / 2, EDGE.max / 2);
@@ -70,11 +69,22 @@ export function preview(W, bonus) { const n = next(W), us = n.home ? 0 : 1, S = 
 const plan = r => ({ form: FORMS[r() * FORMS.length | 0], style: Object.keys(STYLES)[r() * 4 | 0], men: 1, way: r() * 3 | 0, line: [1, 1, 0, 2][r() * 4 | 0], eff: 1, tak: 1 });
 const fresh = p => Object.assign(p, { con: p.con ?? 100, inj: p.inj || 0, ban: p.ban || 0, yc: p.yc || 0, xp: p.xp || 0, s: p.s || { m: 0, g: 0, as: 0 } });
 const learn = W => { for (const k of [...FORMS, ...Object.keys(STYLES)]) W.know[k] ??= k === W.set.form || k === W.set.style ? 66 : 42; };
+// everything a manager may change about his club, with sensible values where a save has none
+const dress = W => { const c = W.clubs[0]; c.sh ??= c.c2; c.pat ??= ''; c.badge ??= { s: 0, y: 0 }; c.flag ??= { t: 0, b: 1 }; c.ground ??= `${c.name.split(' ').pop()} Park`; c.boss ??= ''; };
+export const IDENT = ['name', 'code', 'c1', 'c2', 'sh', 'pat', 'badge', 'flag', 'ground', 'boss'];
+const photo = W => JSON.stringify({ ...W, s0: undefined });
+// The season from its first round, with the squad and the money of that day. The club's look and the names given since then stay.
+// A save from before 2.2 has no picture of that day: then the table starts again and squad and money stay as they are.
+export function restart(W) {
+  const N = W.s0 ? JSON.parse(W.s0) : JSON.parse(photo(W)); for (const k of IDENT) N.clubs[0][k] = W.clubs[0][k]; const now = new Map(W.sq.map(p => [p.id, p])); for (const p of [...N.sq, ...N.mkt]) { const q = now.get(p.id); if (q) p.name = q.name; }
+  if (!W.s0) { season(N); for (const p of N.sq) Object.assign(p, { con: 100, inj: 0, ban: 0, yc: 0, s: { m: 0, g: 0, as: 0 } }); } tidy(N); N.s0 = photo(N); return N;
+}
+export function rename(W, id, name, no) { const p = P(W, id); name = String(name).replace(/\s+/g, ' ').trim().slice(0, 24); if (!p || !name) return false; p.name = name; no = Math.round(no); if (no >= 1 && no <= 99 && no !== p.no) { const q = W.sq.find(x => x !== p && x.no === no); if (q) q.no = p.no; p.no = no; } return true; }
 export function newWorld(old) {
   const seed = R() * 1e9 | 0, r = rng(seed), W = { v: 1, seed, season: 1, round: 0, money: 800000, set: { ...START }, xi: [], sq: [], mkt: [], res: [], last: null, won: 0, hist: [], train: 'rest', know: {}, duty: {} }, pool = worldClubs(seed); let my = { name: 'Belgrade Kites', code: 'KIT', c1: '#e8381b', c2: '#ffffff', sh: '#1b1b22', badge: { s: 0, y: 0 } }, div = 3;
   const o = old && old.v === 2 && old.clubs?.[old.me]; if (o?.sq?.length >= 16) { my = { name: o.name, code: o.code, c1: o.c1, c2: o.c2, sh: o.sh, pat: o.pat, badge: o.badge }; div = Math.max(0, old.div.findIndex(L => L.includes(old.me))); W.sq = o.sq.map(p => ({ id: p.id, name: p.name, pos: p.pos, age: p.age, no: p.no, a: { ...p.a } })); if (FORMS.includes(old.t?.form)) W.set.form = old.t.form; } else W.sq = makeSquad(LEVELS[3] + .3, seed % 9973, SURNAMES).map((p, i) => ({ ...p, no: i + 1 }));
   W.clubs = [{ ...my, div }]; for (const c of pool.filter(c => c.name !== my.name)) { const d = [0, 1, 2, 3].find(d => W.clubs.filter(x => x.div === d).length < N10); if (d === undefined) break; W.clubs.push({ name: c.name, code: c.code, c1: c.c1, c2: c.c2, sh: c.sh, pat: c.pat, badge: c.badge, div: d, lv: LEVELS[d] + (r() - .5) * 1.7, set: plan(r) }); }
-  W.sq.forEach(fresh); learn(W); bestXi(W); season(W); market(W); return W;
+  W.sq.forEach(fresh); learn(W); bestXi(W); season(W); market(W); dress(W); W.s0 = photo(W); return W;
 }
 export const league = W => W.clubs.map((c, i) => i).filter(i => W.clubs[i].div === me(W).div);
 function season(W) { for (const c of W.clubs) c.t = [0, 0, 0, 0, 0]; W.round = 0; W.res = []; const L = league(W).sort(() => R() - .5), n = N10; W.fix = Array.from({ length: ROUNDS }, (_, r) => { const h = r % (n - 1), out = []; for (let i = 0; i < n / 2; i++) { let a = i ? (h + i) % (n - 1) : n - 1, b = i ? (h - i + n - 1) % (n - 1) : h; if (i ? i % 2 : h % 2) [a, b] = [b, a]; if (r >= n - 1) [a, b] = [b, a]; out.push([L[a], L[b]]); } return out; }); }
@@ -106,7 +116,7 @@ function change(p, d, tr) { const want = (TA[tr] || '').split(' '), K = Object.e
 function endSeason(W) {
   const T = table(W), pl = T.indexOf(0) + 1, d = me(W).div, up = pl <= 2 && d > 0, down = pl > 8 && d < 3, prize = Math.round((11 - pl) * [300, 200, 130, 90][d]) * 1000; W.money += prize; W.hist.unshift({ s: W.season, d, pl, p: pts(me(W)) });
   const swap = (lo, a, b) => { for (let i = 0; i < 2; i++) { W.clubs[a[i]].div = lo - 1; W.clubs[b[i]].div = lo; } }, by = (x, best) => W.clubs.map((c, i) => i).filter(i => W.clubs[i].div === x).sort((a, b) => (W.clubs[b].lv - W.clubs[a].lv) * (best ? 1 : -1)).slice(0, 2), mv = []; for (const lo of [1, 2, 3]) mv.push([lo, lo === d ? T.slice(0, 2) : by(lo, true), lo - 1 === d ? T.slice(-2) : by(lo - 1, false)]); for (const m of mv) swap(...m);
-  W.clubs.forEach((c, i) => { if (i) { c.lv = clamp(c.lv * .6 + (LEVELS[c.div] + (R() - .5) * 1.7) * .4, LEVELS[c.div] - 1.1, LEVELS[c.div] + 1.1); if (R() < .4) c.set = plan(R); } }); const gone = []; W.sq = W.sq.filter(p => { p.age++; Object.assign(p, { con: 100, inj: 0, ban: 0, yc: 0, s: { m: 0, g: 0, as: 0 } }); if (p.age > 35 && W.sq.length > 16) { gone.push(p.name); return false; } return true; }); for (const pos of ['CB', 'CM', 'ST', one(['LB', 'RB', 'GK', 'DM', 'AM'])]) if (W.sq.length < 26) { const p = youth(W, pos); W.sq.push(p); } W.season++; season(W); tidy(W); market(W); return { pl, d, up, down, prize, gone, d2: me(W).div };
+  W.clubs.forEach((c, i) => { if (i) { c.lv = clamp(c.lv * .6 + (LEVELS[c.div] + (R() - .5) * 1.7) * .4, LEVELS[c.div] - 1.1, LEVELS[c.div] + 1.1); if (R() < .4) c.set = plan(R); } }); const gone = []; W.sq = W.sq.filter(p => { p.age++; Object.assign(p, { con: 100, inj: 0, ban: 0, yc: 0, s: { m: 0, g: 0, as: 0 } }); if (p.age > 35 && W.sq.length > 16) { gone.push(p.name); return false; } return true; }); for (const pos of ['CB', 'CM', 'ST', one(['LB', 'RB', 'GK', 'DM', 'AM'])]) if (W.sq.length < 26) { const p = youth(W, pos); W.sq.push(p); } W.season++; season(W); tidy(W); market(W); W.s0 = photo(W); return { pl, d, up, down, prize, gone, d2: me(W).div };
 }
 const newId = W => W.nid = (W.nid || 9e6) + 1, freeNo = W => { let n = 1; while (W.sq.some(p => p.no === n)) n++; return n; };
 function person(W, pos, lv, age) { const p = makeSquad(lv, R() * 1e9 | 0, SURNAMES).filter(p => p.pos === pos).sort(() => R() - .5)[0]; return fresh({ ...p, id: newId(W), age, no: 0, s: null }); }
@@ -115,4 +125,4 @@ export const value = p => { const q = rate(p), a = p.age; return Math.max(20, Ma
 function market(W) { const L = LEVELS[me(W).div]; W.mkt = Array.from({ length: 8 }, () => { const p = person(W, one(['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST']), L - 1 + R() * 2.2, 18 + (R() * R() * 15 | 0)); return { ...p, ask: Math.round(value(p) * (.95 + R() * .3) / 1e4) * 1e4 }; }); }
 export function buy(W, id) { const i = W.mkt.findIndex(p => p.id === id), p = W.mkt[i]; if (!p || W.money < p.ask || W.sq.length >= 28) return false; W.money -= p.ask; W.mkt.splice(i, 1); delete p.ask; p.no = freeNo(W); W.sq.push(p); return p; }
 export function sell(W, id) { const p = P(W, id); if (!p || W.sq.length <= 16 || p.pos === 'GK' && W.sq.filter(p => p.pos === 'GK').length < 2) return false; W.money += Math.round(value(p) * .85 / 1e4) * 1e4; W.sq = W.sq.filter(q => q !== p); if (W.xi.includes(id)) bestXi(W); return true; }
-export function mend(W) { return W && W.v === 1 && W.clubs?.length === 40 && W.sq?.length ? (W.know ??= {}, W.duty ??= {}, W.train ??= 'rest', W.set = { ...START, ...W.set }, W.sq.forEach(fresh), W.mkt.forEach(fresh), learn(W), tidy(W), W) : null; }
+export function mend(W) { return W && W.v === 1 && W.clubs?.length === 40 && W.sq?.length ? (W.know ??= {}, W.duty ??= {}, W.train ??= 'rest', W.set = { ...START, ...W.set }, W.sq.forEach(fresh), W.mkt.forEach(fresh), learn(W), dress(W), tidy(W), W) : null; }
