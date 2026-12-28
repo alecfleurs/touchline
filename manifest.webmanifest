@@ -3,8 +3,8 @@
  "short_name": "Touchline",
  "start_url": "./",
  "display": "fullscreen",
- "background_color": "#0b1712",
- "theme_color": "#0b1712",
+ "background_color": "#e6ebf1",
+ "theme_color": "#e6ebf1",
  "icons": [
   {
    "src": "icon-192.png",
@@ -27,7 +27,7 @@
  "id": "./",
  "scope": "./",
  "lang": "en",
- "description": "Football manager with 3D matches",
+ "description": "A simple football manager about formation, style and tactics",
  "categories": [
   "games",
   "sports"

@@ -30,7 +30,7 @@ export class Match {
     }));
     this.teams.forEach((T, i) => [home, away][i].xi.forEach((p, k) => this.players.push(this.make(p, i, k))));
     { // the smaller club rises to the occasion: a big gap on paper counts for less than half on the pitch
-      const lv = [0, 1].map(t => this.players.filter(q => q.team === t).reduce((a, q) => a + rate(q.p, q.pos) * (q.p.mul || 1), 0) / 11), d = lv[0] - lv[1], w = d > 0 ? 1 : 0, g = abs(d); if (g > .7) this.teams[w].lift = 1 + (g - .6) * .9 / lv[w]; for (const q of this.players) this.feel(q); }
+      const lv = [0, 1].map(t => this.players.filter(q => q.team === t).reduce((a, q) => a + rate(q.p, q.pos) * (q.p.mul || 1), 0) / 11), d = lv[0] - lv[1], w = d > 0 ? 1 : 0, g = abs(d); if (g > .7) this.teams[w].lift = 1 + (g - .6) * (opt.lift ?? .9) / lv[w]; for (const q of this.players) this.feel(q); }
     this.kickoff(0); for (const p of this.players) { p.x = p.tx; p.y = p.ty; }
   }
   make(p, team, slot) {
@@ -92,7 +92,7 @@ export class Match {
     else { this.teams[this.poss].st.poss += DT; if (this.owner) { this.lanes(); this.carry(); } else this.roll(); }
     if (!this.stop && this.tick % 3 === 0) this.shape();
     this.move();
-    const end = this.half * 2700; if (this.t >= end + this.addT() && !this.fly?.shot && !(this.stop && this.set.kind === 'pen') && (this.stop || this.ballDull())) this.whistle();
+    const end = this.half * 2700; if (this.t >= end + this.addT() && !this.fly?.shot && !(this.stop && this.set.kind === 'pen') && (this.stop || this.ballDull()) || this.t >= end + this.addT() + 240) this.whistle();      // whatever happens, every half ends
   }
   addT() { const m = this.half === 1 ? 60 : 150; return min(480, m + this.added); }
   ballDull() { const a = this.ax(this.poss, this.ball.x); return a < 72 || this.t > this.half * 2700 + this.addT() + 25; }

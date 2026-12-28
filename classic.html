@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Touchline</title>
+<meta name="claude:search" content="Touchline is a football manager game for phones and tablets held sideways, in the spirit of online football managers such as Top Eleven. Run a club through four divisions, a cup and a Champions League: line-up by drag and drop, tactics, training, academy, auctions and transfers, stadium, finances and club colours. Matches fill the screen in 3D with motion-captured players, live orders, substitutions and an assistant who suggests changes.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#0b1712"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script></head>
+<body>
+<div id="app"><nav id="nav" aria-label="Sections"></nav><header id="top"></header><main id="page"></main></div>
+<div id="match" hidden><canvas id="cv" aria-label="The match in 3D"></canvas><div id="vig"></div><div id="gap" hidden></div><div id="wipe"></div><div id="rep" hidden>Replay</div>
+  <div id="score"><b id="n0"></b><strong id="sc">0 : 0</strong><b id="n1"></b><span id="clock">1'</span></div><small id="comp"></small>
+  <div id="speed"></div><div id="ment" role="group" aria-label="How brave"></div><div id="acts"></div><div id="talk" hidden></div><div id="low"><p id="ban" hidden aria-live="polite"></p><p id="note" hidden aria-live="polite"></p></div><div id="tl" role="img" aria-label="Goals, cards and substitutions by minute"></div><aside id="side"><header><b>Commentary</b><button data-m="log" aria-label="Close">✕</button></header><div id="mini"></div><div id="log"></div></aside><section id="sheet" hidden></section><section id="ask" role="dialog" aria-label="Your decision" hidden></section></div>
+<button id="turn"><svg viewBox="0 0 64 64" width="96"><rect x="21" y="6" width="22" height="40" rx="4"/><path d="M12 40c2 10 10 16 20 16M12 40l-5 6M12 40l7 4"/></svg><b>Touchline is played sideways</b><span>Turn your phone, or tap to switch</span></button>
+<dialog id="dlg"><div id="dlgb"></div></dialog><p id="toast" role="status" hidden></p>
+<script type="module" src="src/ui.js"></script>
+</body></html>

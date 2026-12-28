@@ -1,0 +1,86 @@
+// The match seen from above. Between chances: where everybody stands on average and who passes to whom. At a chance: the real move, played out.
+import { Plan } from './plan.js';
+import { rgb } from './kit.js';
+const LEN = 105, WID = 68, { PI, hypot, min, max, abs, exp, sin, cos, floor } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t, ease = t => (t = clamp(t, 0, 1), t * t * (3 - 2 * t));
+const cat = (a, b, c, d, t) => b + .5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+export const GRASS = ['#2c8a55', '#308f59'], CHALK = 'rgba(255,255,255,.72)';
+// the pitch itself, in metres, for the match and for the tactics board
+export function pitch(g, k) {
+  g.fillStyle = GRASS[0]; g.fillRect(-6, -6, LEN + 12, WID + 12); g.fillStyle = GRASS[1]; for (let i = 0; i < 10; i += 2) g.fillRect(i * 10.5, -6, 10.5, WID + 12);
+  g.strokeStyle = CHALK; g.lineWidth = max(.16, 1.1 / k); const box = (x, y, w, h) => g.strokeRect(x, y, w, h), arc = (x, y, r, a, b) => { g.beginPath(); g.arc(x, y, r, a, b); g.stroke(); };
+  box(0, 0, LEN, WID); g.beginPath(); g.moveTo(52.5, 0); g.lineTo(52.5, WID); g.stroke(); arc(52.5, 34, 9.15, 0, 7); const A = Math.acos(5.5 / 9.15);
+  for (const s of [0, 1]) { g.save(); if (s) { g.translate(LEN, WID); g.rotate(PI); } box(0, 13.84, 16.5, 40.32); box(0, 24.84, 5.5, 18.32); arc(11, 34, 9.15, -A, A); arc(0, 0, 1, 0, PI / 2); arc(0, WID, 1, -PI / 2, 0); g.fillStyle = CHALK; for (const [x, y] of [[11, 34], [52.5, 34]]) { g.beginPath(); g.arc(x, y, .35, 0, 7); g.fill(); }
+    g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(-2.2, 30.34, 2.2, 7.32); g.strokeStyle = '#ffffff'; box(-2.2, 30.34, 2.2, 7.32); g.strokeStyle = CHALK; g.restore(); }
+}
+export function token(g, x, y, r, kit, no, o = {}) {
+  g.fillStyle = 'rgba(8,38,22,.32)'; g.beginPath(); g.ellipse(x + r * .1, y + r * .22, r * 1.04, r, 0, 0, 7); g.fill();
+  if (o.h !== undefined) { g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(x + cos(o.h) * r * 1.5, y + sin(o.h) * r * 1.5); g.arc(x, y, r * 1.05, o.h + .6, o.h - .6, true); g.fill(); }
+  g.fillStyle = kit.c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.lineWidth = r * .17; g.strokeStyle = o.lit ? '#ffffff' : kit.k === '#ffffff' ? 'rgba(255,255,255,.75)' : 'rgba(16,24,40,.62)'; g.stroke();
+  g.fillStyle = kit.k; g.font = `700 ${r * 1.16}px SC, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(no, x, y + r * .07);
+}
+export function label(g, t, x, y, s, k = 1) { g.font = `600 ${s}px SC, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = s * .3; g.strokeStyle = `rgba(14,58,34,${.8 * k})`; g.strokeText(t, x, y); g.fillStyle = `rgba(255,255,255,${k})`; g.fillText(t, x, y); }
+const KEY = e => e.type === 'goal' || e.type === 'shot' && (e.res === 'goal' || e.mode === 'pen' || e.xg > .14 || e.res === 'post' || e.res === 'save' && e.xg > .1);
+
+// m: the match, us: our side, kits: colours by side. H: what the screen wants to know.
+export class View {
+  constructor(cv, m, us, kits, H) {
+    Object.assign(this, { cv, g: cv.getContext('2d'), m, us, kits, H }); this.F = []; this.q = []; this.speed = 1; this.run = false; this.mode = 'map'; this.t = 0; this.clip = null; this.blend = 0; this.pos = null; this.cam = { x: 52.5, y: 34, z: 1 };
+    this.cnt = new Map(); this.path = []; this.b = { x: 52.5, y: 34 }; this.hop = null; this.mom = []; this.puff = []; this.sum = new Float32Array(44); this.minute = 0; this.last = 0; this.size(); this.record(); this.aim(true);
+  }
+  size() { const r = this.cv.getBoundingClientRect(), d = min(devicePixelRatio || 1, 2.5); this.w = max(50, r.width); this.h = max(50, r.height); if (this.cv.width !== Math.round(this.w * d) || this.cv.height !== Math.round(this.h * d)) { this.cv.width = Math.round(this.w * d); this.cv.height = Math.round(this.h * d); } this.d = d; this.k = min(this.w / 111, this.h / 71.5); }
+  // ---- the engine
+  record() {
+    const m = this.m, p = new Float32Array(47); let off = 0; m.players.forEach((q, i) => { p[i * 2] = q.x; p[i * 2 + 1] = q.y; if (q.off) off |= 1 << i; }); p[44] = m.ball.x; p[45] = m.ball.y; p[46] = m.ball.z; if (!this.pl || this.pl.some((q, i) => q !== m.players[i])) this.pl = [...m.players];
+    const own = m.owner ? m.players.indexOf(m.owner) : -1; this.F.push({ p, off, pl: this.pl, half: m.half, stop: m.stop > 0, by: m.stop > 0 && m.set ? m.players.indexOf(m.set.by) : -1, kind: m.stop > 0 ? m.set?.kind : '', left: m.stop, sx: m.set?.x, sy: m.set?.y, own, k: m.kick, z: !!m.fly?.shot, acts: m.acts }); return own;
+  }
+  next() {   // one more minute of football; a chance in it becomes a clip
+    const m = this.m, S = this.sum.fill(0), n0 = m.minute(); let n = 0, own = -1, key = null, tail = 0, side = 0; const seq = [];
+    if (this.F.length > 260) this.F.splice(0, this.F.length - 200);
+    for (let i = 0; !m.over && (i < 600 || tail > 0); i++) {
+      const e0 = m.events.length, half = m.half; m.step(); const o = this.record(); if (tail) tail--; if (m.stop <= 0) side += m.ball.x > 70 ? 1 : m.ball.x < 35 ? -1 : 0;
+      if (i % 10 === 0) { m.players.forEach((q, j) => { S[j * 2] += q.x; S[j * 2 + 1] += q.y; }); n++; }
+      if (o >= 0 && o !== own) { if (own >= 0 && m.players[o].team === m.players[own].team) { const a = min(o, own), k = a * 22 + max(o, own); this.cnt.set(k, (this.cnt.get(k) || 0) + 1); } own = o; seq.push(o); }
+      let stop = false; for (const e of m.events.slice(e0)) { side += e.type === 'shot' ? e.team ? -60 : 60 : 0; this.q.push(e); if (KEY(e) && (!key || e.type === 'goal' || e.t - key.e.t < 6)) { if (!key) key = { e, at: this.F.length }; key.to = e; tail = e.type === 'goal' || e.res === 'goal' ? 26 : 20; } if (e.type === 'half' || e.type === 'full') stop = true; }
+      if (stop) break; if (key && !tail) break;
+    }
+    this.mom.push({ v: clamp(side / 260, -1, 1) * (this.us ? -1 : 1), min: n0 }); for (const [k, v] of this.cnt) v < .3 ? this.cnt.delete(k) : this.cnt.set(k, v * .94); this.mean = Array.from(S, v => v / max(1, n)); this.path.push(...seq.slice(-3)); if (this.path.length > 4) this.path.splice(0, this.path.length - 4); this.aim(); this.minute = m.minute();
+    if (key) { const at = key.at, a = max(0, at - 50), L = this.F.slice(a, this.F.length).filter(f => f.half === key.e.half); if (L.length > 25) { const P = new Plan(); P.run(L, true); this.clip = { L, e: key.e, to: key.to, shot: at - a, t: 0, said: 0, hold: 0, cue: -1, goal: false }; } }
+  }
+  me(x, y) { return this.us ? [LEN - x, WID - y] : [x, y]; }        // our side always plays to the right
+  aim(now) {   // where the tokens stand between chances; nobody stands on anybody
+    const T = [], M = this.mean || this.F.at(-1).p; for (let j = 0; j < 22; j++) { const [x, y] = this.me(M[j * 2], M[j * 2 + 1]); T.push(x, y); } const D = 6.6;
+    for (let it = 0; it < 40; it++) for (let a = 0; a < 22; a++) for (let b = a + 1; b < 22; b++) { const dx = T[b * 2] - T[a * 2], dy = T[b * 2 + 1] - T[a * 2 + 1], d = hypot(dx, dy) || .01; if (d < D) { const s = (D - d) / 2 / d; T[a * 2] -= dx * s; T[a * 2 + 1] -= dy * s; T[b * 2] += dx * s; T[b * 2 + 1] += dy * s; } } for (let i = 0; i < 44; i += 2) { T[i] = clamp(T[i], 2.5, 102.5); T[i + 1] = clamp(T[i + 1], 3, 65); }
+    this.to = T; if (now || !this.pos) this.pos = [...T];
+  }
+  frame(ts) { const dt = min(.05, (ts - (this.last || ts)) / 1000); this.last = ts; if (this.run) this.tick(dt * this.speed); this.move(dt * (this.run ? this.speed : 1)); this.draw(); }
+  say(t = Infinity) { while (this.q.length && this.q[0].t <= t) this.H.event(this.q.shift()); }
+  tick(dt) {
+    const c = this.clip; if (this.mode === 'map') { this.t -= dt; if (this.t > 0) return; if (c) { this.say(c.e.t - 5); this.mode = 'in'; this.t = .75; this.H.chance?.(c.e); return; } this.say(); if (this.m.over) { this.run = false; this.H.end(); return; } if (this.m.half === 2 && !this.ht) { this.ht = 1; this.run = false; this.H.half(); return; } this.next(); this.H.minute(this.m.minute()); this.t = this.clip ? .45 : .72; return; }
+    if (this.mode === 'in') { this.t -= dt; this.blend = ease(1 - this.t / .75); if (this.t <= 0) { this.mode = 'clip'; this.blend = 1; } return; }
+    if (this.mode === 'clip') { const n = c.L.length - 1, near = c.t > c.shot - 6 && c.t < c.shot + 9; c.t = min(n, c.t + dt * (near ? 9 : 13.5)); for (let i = c.cue + 1; i <= c.t; i++) for (const a of c.L[i].acts) this.H.act?.(a[1], c.L[i]); c.cue = floor(c.t); if (c.t > 14 && !c.said) { c.said = 1; this.H.live?.(); } if (!c.goal && c.to.type === 'goal' && c.t >= c.L.length - 26) { c.goal = true; this.H.goal(c.to); this.burst(c.to.team); } if (c.t >= n) { c.hold += dt; if (c.hold > (c.goal ? 1.7 : .7)) { this.mode = 'out'; this.t = .7; this.say(); this.hop = null; const f = c.L.at(-1), [x, y] = this.me(f.b[0], f.b[1]); this.b = { x, y }; } } return; }
+    this.t -= dt; this.blend = ease(this.t / .7); if (this.t <= 0) { this.mode = 'map'; this.blend = 0; this.clip = null; this.t = .3; }
+  }
+  move(dt) {
+    const k = 1 - exp(-dt / .55); for (let i = 0; i < 44; i++) this.pos[i] += (this.to[i] - this.pos[i]) * k;
+    if (this.mode === 'map' && this.run) { if (!this.hop && this.path.length) this.hop = { j: this.path.shift(), t: 0, x: this.b.x, y: this.b.y }; const h = this.hop; if (h) { h.t += dt / .3; const u = ease(h.t); this.b.x = mix(h.x, this.pos[h.j * 2] + 2.4, u); this.b.y = mix(h.y, this.pos[h.j * 2 + 1] + 1.6, u); if (h.t >= 1.15) this.hop = null; } }
+    const c = this.clip, on = c && this.mode !== 'map' && this.mode !== 'out'; let X = 52.5, Y = 34, Z = 1; if (on) { const f = c.L[min(c.L.length - 1, floor(c.t) + 4)], [x, y] = this.me(f.b[0], f.b[1]); Z = 1.5; X = x; Y = y; const hw = 55.5 / Z, hh = min(35.75, this.h / this.k / 2) / Z; X = clamp(X, hw - 3, 108 - hw); Y = clamp(Y, hh - 2, 70 - hh); if (hh > 35) Y = 34; } const q = 1 - exp(-dt / .38); this.cam.x += (X - this.cam.x) * q; this.cam.y += (Y - this.cam.y) * q; this.cam.z += (Z - this.cam.z) * q;
+    for (const p of this.puff) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .97; p.vy *= .97; } this.puff = this.puff.filter(p => p.t < 1.6);
+  }
+  burst(t) { const K = this.kits[t], mine = t === this.us, x = mine ? 104 : 1; for (let i = 0; i < 46; i++) { const a = (mine ? PI : 0) + (Math.random() - .5) * 2.6, v = 8 + Math.random() * 26; this.puff.push({ x, y: 34 + (Math.random() - .5) * 7, vx: cos(a) * v, vy: sin(a) * v, t: Math.random() * .3, c: i % 3 ? i % 3 === 1 ? K.c : K.second : '#ffffff', r: Math.random() * 3 }); } }
+  // ---- the picture
+  draw() {
+    const { g, k, d, cam } = this, s = k * cam.z, c = this.mode === 'map' ? null : this.clip, B = this.blend, W2 = this.w / 2, H2 = this.h / 2; g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = '#287d4c'; g.fillRect(0, 0, this.w, this.h); g.setTransform(d * s, 0, 0, d * s, d * (W2 - cam.x * s), d * (H2 - cam.y * s)); pitch(g, s);
+    const P = this.pos, R = max(2.15, 9 / k) / (cam.z ** .8), f = c && c.L[floor(c.t)], pl = c ? f.pl : this.m.players, off = c ? f.off : this.F.at(-1).off, X = [], Y = [], Hh = [];
+    let bx = this.b.x, by = this.b.y, bz = 0; if (c) { const n = c.L.length - 1, i = floor(c.t), u = c.t - i, L = c.L, at = (o, j) => L[clamp(i + o, 0, n)].s[j], ba = (o, j) => L[clamp(i + o, 0, n)].b[j]; for (let j = 0; j < 22; j++) { const jump = hypot(at(1, j * 2) - at(0, j * 2), at(1, j * 2 + 1) - at(0, j * 2 + 1)) > 2.6, v = e => jump ? at(0, e) : mix(at(0, e), at(1, e), u), [x, y] = this.me(v(j * 2), v(j * 2 + 1)); X[j] = mix(P[j * 2], x, B); Y[j] = mix(P[j * 2 + 1], y, B); const h0 = L[i].h[j], h1 = L[min(n, i + 1)].h[j], dh = Math.atan2(sin(h1 - h0), cos(h1 - h0)); Hh[j] = h0 + dh * u + (this.us ? PI : 0); }
+      const v = e => hypot(ba(1, 0) - ba(0, 0), ba(1, 1) - ba(0, 1)) > 6 ? ba(0, e) : mix(ba(0, e), ba(1, e), u), [x, y] = this.me(v(0), v(1)); bx = mix(bx, x, B); by = mix(by, y, B); bz = v(2) * B; } else for (let j = 0; j < 22; j++) { X[j] = P[j * 2]; Y[j] = P[j * 2 + 1]; }
+    // who passes to whom
+    if (B < 1) { g.lineCap = 'round'; for (const [key, v] of this.cnt) { const a = floor(key / 22), b = key % 22, mine = pl[a].team === this.us; if (v < (mine ? 1.2 : 2) || off >> a & 1 || off >> b & 1) continue; const K = this.kits[pl[a].team]; g.globalAlpha = (1 - B) * min(1, v / 5) * (mine ? .75 : .38); g.strokeStyle = mine ? '#ffffff' : K.c; g.lineWidth = min(1.5, .22 + v * .13); g.beginPath(); g.moveTo(X[a], Y[a]); g.lineTo(X[b], Y[b]); g.stroke(); } g.globalAlpha = 1; }
+    // the way of the ball
+    if (c && B === 1) { const i = floor(c.t), hot = c.t >= c.shot - 1 && c.t < c.shot + 14, n = hot ? 9 : 5; g.lineCap = 'round'; let [px, py] = [bx, by]; for (let e = 0; e < n; e++) { const q = c.L[i - e]; if (!q) break; const [x, y] = this.me(q.b[0], q.b[1]); if (hypot(x - px, y - py) > 6) break; g.strokeStyle = `rgba(255,255,255,${(1 - e / n) * (hot ? .75 : .35)})`; g.lineWidth = (hot ? .75 : .5) * (1 - e / n) + .1; g.beginPath(); g.moveTo(px, py - (e ? 0 : bz * .5)); g.lineTo(x, y); g.stroke(); px = x; py = y; } }
+    const own = c && B > .5 ? f.own : this.hop?.j ?? -1, ord = [...Array(22).keys()].filter(j => !(off >> j & 1)).sort((a, b) => Y[a] - Y[b]); for (const j of ord) { const q = pl[j], K = this.kits[q.team]; if (j === own) { g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = R * .16; g.beginPath(); g.arc(X[j], Y[j], R * 1.42, 0, 7); g.stroke(); } token(g, X[j], Y[j], R, q.gk ? K.gk2 : K, q.no ??= q.p.no || j % 11 + 1, { h: c && B === 1 ? Hh[j] : undefined }); }
+    const big = k > 5.4; if (c ? B > .6 : big) for (const j of ord) { const q = pl[j]; if (c && (j !== own && q.name !== c.e.who || q.name !== c.e.who && q.gk) || !c && q.team !== this.us) continue; label(g, q.name.replace(/^.\. /, ''), X[j], Y[j] + R * 1.95, max(1.9, 10.5 / s)); }
+    const r = max(.75, 3.3 / s); g.fillStyle = 'rgba(8,38,22,.4)'; g.beginPath(); g.ellipse(bx + bz * .3, by + r * .35 + bz * .1, r * 1.1, r * .9, 0, 0, 7); g.fill(); g.fillStyle = '#ffffff'; g.strokeStyle = '#101828'; g.lineWidth = r * .28; g.beginPath(); g.arc(bx, by - bz * .55, r * (1 + min(6, bz) * .09), 0, 7); g.fill(); g.stroke();
+    for (const p of this.puff) { g.globalAlpha = clamp(1.6 - p.t, 0, 1); g.fillStyle = p.c; g.save(); g.translate(p.x, p.y); g.rotate(p.r + p.t * 4); g.fillRect(-.55, -.3, 1.1, .6); g.restore(); } g.globalAlpha = 1;
+  }
+  skip() { this.clip = null; this.mode = 'map'; this.blend = 0; const stop = this.m.half; while (!this.m.over && this.m.half === stop) { this.next(); this.clip = null; } this.say(); this.t = 0; this.H.minute(this.m.minute()); this.pos = [...this.to]; }
+}
