@@ -12,7 +12,7 @@ const blob = (w, col, a) => { const c = sheet(w, w), g = c.getContext('2d'), G =
 // lv 0 a village ground, 3 a full bowl. full 0..1 how many came
 export class Ground {
   constructor(home, away, lv, full, sky, seed) {
-    this.sky = sky; this.dark = sky === 'eve' || sky === 'wet'; this.wet = sky === 'rain' || sky === 'wet'; this.edge = lv > 1 ? this.dark ? '#2f3d47' : '#4c5b58' : this.dark ? '#1b5140' : '#287d4c'; this.t = 0; this.jump = [0, 0]; const R = this.R = rng(seed);
+    this.sky = sky; this.dark = sky === 'eve' || sky === 'wet'; this.wet = sky === 'rain' || sky === 'wet'; this.edge = lv > 1 ? '#4c5b58' : '#287d4c'; if (this.dark) this.edge = mixc(this.edge, '#060e24', .6); this.t = 0; this.jump = [0, 0]; const R = this.R = rng(seed);
     const mk = () => { const c = sheet(WW * S, HH * S), g = c.getContext('2d'); g.setTransform(S, 0, 0, S, -X0 * S, -Y0 * S); return [c, g]; }, [base, b] = mk(), [A, a] = mk(), [B, v] = mk(); this.base = base; this.men = [A, B];
     const rows = [1, 4, 8, 14][lv], ring = lv > 2, tier = lv > 2 ? 7 : 99, o0 = 5.2, step = 1.18, off = r => o0 + r * step + (r >= tier ? 1.5 : 0), snow = sky === 'snow', out = off(rows - 1) + 1.2;
     const box = (g, o, r) => { g.beginPath(); g.roundRect(-o, -o, LEN + 2 * o, WID + 2 * o, r); }, hole = () => { b.globalCompositeOperation = 'destination-out'; b.fillStyle = '#000'; b.fillRect(-3.4, -3.4, LEN + 6.8, WID + 6.8); b.globalCompositeOperation = 'source-over'; };
@@ -29,11 +29,15 @@ export class Ground {
     for (let r = 0; r < rows; r++) path(off(r), (x, y) => { const guest = x > LEN - 6 && y > WID - (ring ? 6 : 20) || x > LEN - 24 && y > WID; if (lv) { b.fillStyle = seat; b.fillRect(x - .34, y - .34, .68, .68); } if (R() > full * (lv ? 1 : .5)) return; const g = guest ? v : a, P = guest ? PV : PH, j = lv ? .12 : .5; g.fillStyle = P[floor(R() * P.length)]; g.beginPath(); g.arc(x + (R() - .5) * j, y + (R() - .5) * j, .42, 0, 7); g.fill(); });
     // boards in the colours of the home club, a rail in the village
     b.strokeStyle = lv ? H.c1 : '#e9efe9'; b.lineWidth = lv ? .8 : .22; box(b, 3.85, 0); b.stroke(); if (lv) { b.strokeStyle = H.c2; b.setLineDash([4, 9]); box(b, 3.85, 0); b.stroke(); b.setLineDash([]); }
-    if (this.dark || lv > 1) for (const [x, y] of [[-12, -12], [LEN + 12, -12], [-12, WID + 12], [LEN + 12, WID + 12]]) { b.fillStyle = '#39464a'; b.beginPath(); b.arc(x, y, 1.6, 0, 7); b.fill(); b.fillStyle = this.dark ? '#fffbe0' : '#cfd8da'; for (let i = 0; i < 4; i++) b.fillRect(x - 1.1 + i % 2 * 1.2, y - 1.1 + (i >> 1) * 1.2, .95, .95); }
-    hole(); if (this.dark) for (const [c, q] of [[base, b], [A, a], [B, v]]) { q.save(); q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-atop'; q.fillStyle = 'rgba(8,20,48,.42)'; q.fillRect(0, 0, c.width, c.height); q.restore(); }
+    const masts = [[-12, -12], [LEN + 12, -12], [-12, WID + 12], [LEN + 12, WID + 12]]; if (this.dark || lv > 1) for (const [x, y] of masts) { b.fillStyle = '#39464a'; b.beginPath(); b.arc(x, y, 1.6, 0, 7); b.fill(); b.fillStyle = this.dark ? '#fffbe0' : '#cfd8da'; for (let i = 0; i < 4; i++) b.fillRect(x - 1.1 + i % 2 * 1.2, y - 1.1 + (i >> 1) * 1.2, .95, .95); }
+    hole(); if (this.dark) for (const [c, q] of [[base, b], [A, a], [B, v]]) { q.save(); q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-atop'; q.fillStyle = 'rgba(6,14,36,.6)'; q.fillRect(0, 0, c.width, c.height); q.restore(); }
+    // at night the lamps glow, the first rows catch their light, and somebody always takes a picture
+    this.flash = []; if (this.dark) { const glow = blob(96, '255,247,208', .8), spill = b.createLinearGradient(0, -22, 0, WID + 22); b.save(); b.globalCompositeOperation = 'source-atop'; spill.addColorStop(0, 'rgba(255,246,214,0)'); spill.addColorStop(.16, 'rgba(255,246,214,.2)'); spill.addColorStop(.84, 'rgba(255,246,214,.2)'); spill.addColorStop(1, 'rgba(255,246,214,0)'); b.strokeStyle = spill; b.lineWidth = 3; box(b, 5.6, 2); b.stroke(); b.restore();
+      for (const [x, y] of masts) { b.drawImage(glow, x - 9, y - 9, 18, 18); b.fillStyle = '#fffdf0'; for (let i = 0; i < 4; i++) b.fillRect(x - 1.1 + i % 2 * 1.2, y - 1.1 + (i >> 1) * 1.2, .95, .95); }
+      for (let i = 0; i < 40; i++) { const o = 5.6 + R() * max(1, out - 6), s = floor(R() * 4); this.flash.push([s === 0 ? -o : s === 1 ? LEN + o : R() * LEN, s === 2 ? -o : s === 3 ? WID + o : R() * WID, R() * 9, 5 + R() * 6]); } }
     // where the grass wears off: goalmouths, the middle, the spots where they run most
     this.worn = Array.from({ length: 46 }, (_, i) => { const m = i % 3, s = i & 1; return m === 0 ? [s ? LEN - 2 - R() * 6 : 2 + R() * 6, 34 + (R() - .5) * 11, 1.5 + R() * 2] : m === 1 ? [52.5 + (R() - .5) * 14, 34 + (R() - .5) * 14, 1.2 + R() * 2] : [12 + R() * 81, 8 + R() * 52, 1 + R() * 1.8]; }).map(p => [...p, R()]);
-    this.mud = blob(48, this.wet ? '86,70,38' : '148,140,72', .5); this.cloud = blob(96, '6,40,30', .34); this.lamp = blob(128, '170,235,190', .22); this.clouds = Array.from({ length: 3 }, () => [R() * 190 - 40, R() * 90 - 10, 34 + R() * 34]);
+    this.mud = blob(48, this.wet ? '86,70,38' : '148,140,72', .5); this.cloud = blob(96, '6,40,30', .34); this.lamp = blob(128, '214,255,214', .46); this.clouds = Array.from({ length: 3 }, () => [R() * 190 - 40, R() * 90 - 10, 34 + R() * 34]);
     this.drops = Array.from({ length: snow ? 80 : 90 }, () => [R(), R(), .6 + R() * .8]);
   }
   cheer(home) { this.jump[home ? 0 : 1] = 4; }
@@ -41,7 +45,7 @@ export class Ground {
   // everything that stands still goes into one picture, made anew every six minutes because the grass wears off
   bake(minute) {
     const c = this.pic ??= sheet(WW * S, HH * S), g = c.getContext('2d'), w = min(1, minute / 90) * (this.wet ? 1.25 : .8); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.setTransform(S, 0, 0, S, -X0 * S, -Y0 * S);
-    if (this.dark) for (const [x, y] of [[14, 12], [91, 12], [14, 56], [91, 56], [52, 34]]) g.drawImage(this.lamp, x - 30, y - 27, 60, 54);
+    if (this.dark) { const G = g.createRadialGradient(52.5, 34, 22, 52.5, 34, 66); G.addColorStop(0, 'rgba(4,14,34,0)'); G.addColorStop(1, 'rgba(4,14,34,.62)'); g.fillStyle = G; g.fillRect(-4, -4, LEN + 8, WID + 8); for (const [x, y] of [[17, 13], [88, 13], [17, 55], [88, 55]]) g.drawImage(this.lamp, x - 27, y - 22, 54, 44); g.drawImage(this.lamp, 18, 8, 69, 52); }
     for (const [x, y, r, k] of this.worn) { const a = max(0, w - k * .35); g.globalAlpha = min(1, a) * .8; g.drawImage(this.mud, x - r, y - r, 2 * r, 2 * r); } g.globalAlpha = 1;
     if (this.sky === 'snow') { g.fillStyle = 'rgba(240,247,250,.2)'; g.fillRect(-4, -4, LEN + 8, WID + 8); } if (this.wet) { g.fillStyle = 'rgba(8,44,44,.13)'; g.fillRect(-4, -4, LEN + 8, WID + 8); }
     if (this.sky === 'sun') { g.fillStyle = 'rgba(6,40,24,.16)'; g.beginPath(); g.moveTo(-4, -4); g.lineTo(LEN + 4, -4); g.lineTo(LEN + 4, 7); g.lineTo(-4, 13); g.fill(); }
@@ -52,6 +56,7 @@ export class Ground {
     const b = floor((parseInt(minute) || 0) / 6); if (b !== this.at) { this.at = b; this.bake(b * 6); } g.drawImage(this.pic, X0, Y0, WW, HH);
     if (this.sky === 'cloud' || this.sky === 'rain') for (const c of this.clouds) { const x = (c[0] + 40 + this.t * 1.6) % 190 - 60; g.drawImage(this.cloud, x, c[1] - c[2] / 2, c[2] * 1.5, c[2]); }
     this.men.forEach((m, i) => { const j = this.jump[i]; if (j) g.drawImage(m, X0 + sin(this.t * 17) * .16 * min(1, j), Y0 - Math.abs(sin(this.t * 11)) * .6 * min(1, j), WW, HH); });
+    const wild = max(...this.jump) > 0; g.fillStyle = '#ffffff'; for (const [x, y, p, q] of this.flash) if ((this.t * (wild ? 4 : 1) + p) % q < .13) { g.beginPath(); g.arc(x, y, .75, 0, 7); g.fill(); }
   }
   // in pixels, in front of everything
   over(g, w, h) {

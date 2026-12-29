@@ -106,6 +106,8 @@ export const IDENT = ['name', 'code', 'c1', 'c2', 'c3', 'sh', 'pat', 'badge', 'f
 const photo = W => JSON.stringify({ ...W, s0: undefined });
 // The season from its first round, with the squad and the money of that day. The club's look and the names given since then stay.
 // A save from before 2.2 has no picture of that day: then the table starts again and squad and money stay as they are.
+// our place after every round of the season so far
+export function path(W) { const B = { ...W, clubs: W.clubs.map(c => ({ ...c, t: [0, 0, 0, 0, 0] })) }; return W.res.map(r => { for (const [a, b, x, y] of r) { const A = B.clubs[a].t, C = B.clubs[b].t; A[x > y ? 0 : x === y ? 1 : 2]++; C[y > x ? 0 : x === y ? 1 : 2]++; A[3] += x; A[4] += y; C[3] += y; C[4] += x; } return table(B).indexOf(0) + 1; }); }
 // the table as it was one round ago
 export function before(W) { const last = W.res.at(-1); if (!last) return null; const B = { ...W, clubs: W.clubs.map(c => ({ ...c, t: [...c.t] })) }; for (const [a, b, x, y] of last) { const A = B.clubs[a].t, C = B.clubs[b].t; A[x > y ? 0 : x === y ? 1 : 2]--; C[y > x ? 0 : x === y ? 1 : 2]--; A[3] -= x; A[4] -= y; C[3] -= y; C[4] -= x; } return table(B); }
 // what the club has won: titles by division and promotions
