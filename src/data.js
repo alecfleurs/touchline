@@ -112,7 +112,7 @@ const KIND = ['United', 'City', 'FC', 'Rovers', 'Athletic', 'SK', 'Sporting', 'W
 const PAL = [['#d7263d', '#ffffff'], ['#1f4fd8', '#ffffff'], ['#ffffff', '#111827'], ['#111827', '#ffd23f'], ['#0f8a5f', '#ffffff'], ['#ff7a1a', '#111827'], ['#6d28d9', '#ffffff'], ['#ffd23f', '#1f2a5a'], ['#0ea5c6', '#ffffff'], ['#8a1c2b', '#7fd1ff'], ['#7fd1ff', '#1f2a5a'], ['#c2185b', '#ffffff'], ['#1f2a5a', '#ff5a3c'], ['#5b3a1e', '#ffd23f']];
 export const PATTERNS = { '': 'Plain', stripes: 'Stripes', hoops: 'Hoops', halves: 'Halves', sash: 'Sash', yoke: 'Yoke', band: 'Band', sleeves: 'Sleeves', chevron: 'Chevron', quarters: 'Quarters', trio: 'Three bands' };
 export const DIVISIONS = ['Premier Division', 'First Division', 'Second Division', 'Third Division'];
-export const LEVELS = [14.3, 12.7, 11.1, 9.6];      // average level of a club in each division
+export const LEVELS = [15.1, 12.8, 11.1, 9.6];      // average level of a club in each division
 export function worldClubs(seed) {
   const r = rng(seed), out = []; TOWN.forEach((t, i) => { const c = PAL[(i * 5 + 3) % PAL.length], P = Object.keys(PATTERNS); out.push({ id: i, name: t + ' ' + KIND[(i * 3 + (i / 8 | 0)) % KIND.length], code: t.slice(0, 3).toUpperCase(), c1: c[0], c2: c[1], sh: r() < .5 ? c[1] : c[0], pat: P[r() * r() * P.length | 0], badge: { s: r() * 5 | 0, y: r() * 8 | 0 }, form: Object.keys(FORMATIONS)[r() * 6 | 0], plan: Object.keys(PLANS)[r() * 5 | 0], q: Math.round((r() + r() - 1) * 11) / 10 }); }); return out;
 }
