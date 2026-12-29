@@ -25,7 +25,7 @@ export class Ground {
     if (lv) { const slab = (o1, o2, col) => { b.fillStyle = col; if (ring) { b.beginPath(); b.roundRect(-o2, -o2, LEN + 2 * o2, WID + 2 * o2, o2 - 1); b.fill(); } else { b.fillRect(0, -o2, LEN, o2 - o1); b.fillRect(0, WID + o1, LEN, o2 - o1); b.fillRect(-o2, 0, o2 - o1, WID); b.fillRect(LEN + o1, 0, o2 - o1, WID); } };
       if (ring) { slab(0, out + 2.6, snow ? '#eef3f3' : '#dfe5e6'); slab(0, out + .3, '#5d6a6b'); } slab(o0 - .9, out, con); if (ring) { b.strokeStyle = '#4d5a5c'; b.lineWidth = 1.2; box(b, off(tier) - 1.35, off(tier) - 2); b.stroke(); } }
     // seats and people
-    const H = home, V = away, pal = c => [c.c1, c.c1, c.c1, c.c2, '#f1c9a5', '#2b3440', '#e9edf0'], PH = pal(H), PV = pal(V), seat = mixc(H.c1, '#7b8788', .45);
+    const H = home, V = away, pal = c => [c.c1, c.c1, c.c1, c.c2, c.c3 || c.c2, '#f1c9a5', '#2b3440', '#e9edf0'], PH = pal(H), PV = pal(V), seat = mixc(H.c1, '#7b8788', .45);
     for (let r = 0; r < rows; r++) path(off(r), (x, y) => { const guest = x > LEN - 6 && y > WID - (ring ? 6 : 20) || x > LEN - 24 && y > WID; if (lv) { b.fillStyle = seat; b.fillRect(x - .34, y - .34, .68, .68); } if (R() > full * (lv ? 1 : .5)) return; const g = guest ? v : a, P = guest ? PV : PH, j = lv ? .12 : .5; g.fillStyle = P[floor(R() * P.length)]; g.beginPath(); g.arc(x + (R() - .5) * j, y + (R() - .5) * j, .42, 0, 7); g.fill(); });
     // boards in the colours of the home club, a rail in the village
     b.strokeStyle = lv ? H.c1 : '#e9efe9'; b.lineWidth = lv ? .8 : .22; box(b, 3.85, 0); b.stroke(); if (lv) { b.strokeStyle = H.c2; b.setLineDash([4, 9]); box(b, 3.85, 0); b.stroke(); b.setLineDash([]); }
