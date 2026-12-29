@@ -30,7 +30,7 @@ export class Match {
     this.ball = { x: LEN / 2, y: MID, z: 0, vx: 0, vy: 0, vz: 0 }; this.fly = null; this.stop = 0; this.poss = 0; this.lastTeam = 0;
     this.teams = [home, away].map((s, i) => ({
       i, name: s.name, form: s.form, tac: { ...BASE, ...s.tac }, tire: s.tire || 1, won: -99, waste: 0, roles: s.roles || {}, at: s.at || {}, slots: slotsOf(s.form, s.at), orders: s.orders || {}, boost: 1, boostT: 0, lift: 1, edge: s.edge || 1, duty: [...s.duty], bench: s.bench.map(p => p), subs: 0, human: !!s.human, used: [], pend: [],
-      st: { shots: 0, on: 0, xg: 0, pass: 0, passOk: 0, tackles: 0, inter: 0, fouls: 0, yellow: 0, red: 0, corners: 0, offside: 0, poss: 0, cross: 0, dribbles: 0, saves: 0, final: 0 }, line: 30, guard: s.guard ?? null, late: s.late ?? 0, lanes: null, men: s.tac.men,
+      st: { shots: 0, on: 0, xg: 0, pass: 0, passOk: 0, tackles: 0, inter: 0, fouls: 0, yellow: 0, red: 0, corners: 0, offside: 0, poss: 0, cross: 0, dribbles: 0, saves: 0, final: 0, a0: 0, a1: 0, a2: 0, w0: 0, w1: 0, w2: 0, ld: 0, lf: 0, ln: 0 }, line: 30, guard: s.guard ?? null, late: s.late ?? 0, lanes: null, men: s.tac.men,
     }));
     this.teams.forEach((T, i) => [home, away][i].xi.forEach((p, k) => this.players.push(this.make(p, i, k))));
     { // the smaller club rises to the occasion: a big gap on paper counts for less than half on the pitch
@@ -98,7 +98,13 @@ export class Match {
     else { this.teams[this.poss].st.poss += DT; if (this.owner) { this.lanes(); this.carry(); } else this.roll(); }
     if (!this.stop && this.tick % 3 === 0) this.shape();
     this.move();
-    const end = this.half * 2700; if (this.t >= end + this.addT() && !this.fly?.shot && !(this.stop && this.set.kind === 'pen') && (this.stop || this.ballDull()) || this.t >= end + this.addT() + 240) this.whistle();      // whatever happens, every half ends
+    this.tally(); const end = this.half * 2700; if (this.t >= end + this.addT() && !this.fly?.shot && !(this.stop && this.set.kind === 'pen') && (this.stop || this.ballDull()) || this.t >= end + this.addT() + 240) this.whistle();      // whatever happens, every half ends
+  }
+  // only counting, nothing here moves anybody: where each side attacks (left, middle, right), where it wins the ball, how high its lines stand
+  tally() {
+    if (this.stop) { this.hold = -1; this.deep = true; return; } const o = this.owner;
+    if (o) { const t = o.team, a = this.ax(t, o.x), S = this.teams[t].st; if (this.hold !== t) { if (this.hold >= 0) { S[a < 35 ? 'w0' : a < 70 ? 'w1' : 'w2']++; this.deep = false; } this.hold = t; } if (a > 70) { if (!this.deep) { const y = this.ay(t, o.y); S[y < WID / 3 ? 'a0' : y < WID / 1.5 ? 'a1' : 'a2']++; this.deep = true; } } else if (a < 60) this.deep = false; }
+    if (this.tick % 25 === 0) for (const T of this.teams) { const L = this.side(T.i).filter(q => !q.gk), b = L.filter(q => 'CB LB RB'.includes(q.pos)), x = q => this.ax(T.i, q.x); if (!b.length) continue; T.st.ld += b.reduce((s, q) => s + x(q), 0) / b.length; T.st.lf += L.map(x).sort((u, v) => v - u).slice(0, 2).reduce((s, v) => s + v / 2, 0); T.st.ln++; }
   }
   addT() { const m = this.half === 1 ? 60 : 150; return min(480, m + this.added); }
   ballDull() { const a = this.ax(this.poss, this.ball.x); return a < 72 || this.t > this.half * 2700 + this.addT() + 25; }
