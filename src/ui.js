@@ -198,7 +198,8 @@ function play() {
   if (out.length) say(out.map(([p, c]) => `${esc(short(c.name))} plays for ${esc(short(p.name))}`).join(', '));
 }
 function resume(P) {
-  let X; try { X = unpack(P.L); } catch { drop(); return play(); } const t = them(), us = P.us, v = X.v; delete X.v; X.S.book = W.know;
+  let X; try { X = unpack(P.L); } catch { drop(); return play(); } const t = them(), us = P.us, v = X.v; delete X.v; { const S = g.setup(W, us, bonus()); for (const k of Object.keys(S)) if (!/^\d+$/.test(k)) X.S[k] ??= S[k]; if (!Object.values(X.sum).every(Number.isFinite)) { X.sum = {}; X.n = 0; } } X.S.book = W.know;      // 2.18.0 did not keep the duties, orders and takers
+ 
   start({ ...X, us, t, cl: us ? [t.c, g.me(W)] : [g.me(W), t.c], man: null }, v); if (P.half) { M.v.run = false; pause('half', 1); } else say(`The match goes on, ${M.v.shown.min}'`);
 }
 function start(X, old) {
