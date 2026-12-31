@@ -103,3 +103,10 @@ test('a short time on the pitch teaches, and the younger learn faster, even with
   const week = (age, min) => { const W = g.newWorld(null), p = W.sq.find(p => p.pos === 'CM'); p.age = age; p.inj = 0; delete p.tal; g.finish(W, 1, 1, min ? [{ id: p.id, min, en: .8, g: 0, as: 0, r: 6 }] : []); return p.gr; };
   for (const min of [0, 20, 90]) for (let a = 17; a < 29; a++) assert.ok(week(a, min) >= week(a + 1, min), `${a} ${min}`); assert.ok(week(17, 20) > 2.4 * week(17, 0) * .8 && week(17, 20) > 30); assert.ok(week(17, 0) >= 15); assert.equal(week(31, 90), 0);
 });
+test('a match that is put away and taken up again runs on exactly as it would have', async () => {
+  const { pack, unpack } = await import('../src/park.js'); let big = 0;
+  for (const seed of [3, 4, 5]) for (const at of [400, 9100, 27000, 33000]) { const run = cut => { const { m, us, S } = live(g.newWorld(null), seed); return { m, us, S, cut }; }; const X = run(), m = X.m; for (let i = 0; i < at && !m.over; i++) m.step(); const text = JSON.stringify(pack({ m, us: X.us })); big = Math.max(big, text.length); const n = unpack(JSON.parse(text)).m; assert.ok(n !== m && n.players[3] !== m.players[3]); assert.ok(!n.owner || n.players.includes(n.owner));
+    for (let i = 0; i < 90000 && !m.over; i++) { m.step(); n.step(); } assert.ok(m.over && n.over); assert.deepEqual(n.score, m.score); assert.equal(n.events.length, m.events.length); assert.deepEqual(n.players.map(q => [q.x, q.y, q.en]), m.players.map(q => [q.x, q.y, q.en])); }
+  assert.ok(big < 400000, `${big}`);
+  const o = { a: undefined, b: -0, c: NaN, d: new Map([[1, new Set([2])]]), e: [undefined, Infinity], f: new Float32Array([1, 2]) }; o.me = o; const b = unpack(JSON.parse(JSON.stringify(pack(o)))); assert.ok(b.me === b && Object.is(b.b, -0) && Number.isNaN(b.c) && 'a' in b && b.d.get(1).has(2) && b.e[1] === Infinity && b.e.length === 2 && b.f[1] === 2);
+});

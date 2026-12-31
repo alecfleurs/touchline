@@ -67,7 +67,7 @@ WEIGHT.RB = WEIGHT.LB; WEIGHT.RM = WEIGHT.LM; WEIGHT.RW = WEIGHT.LW;
 // 1-20 rating of a player in a position
 export function rate(p, pos = p.pos) { let s = 0, n = 0; for (const [k, w] of Object.entries(WEIGHT[pos])) { s += p.a[k] * w; n += w; } return s / n * fit(p, pos); }
 
-export function rng(seed) { let s = seed >>> 0; return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+export function rng(seed) { let s = seed >>> 0; const f = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; f.at0 = () => s >>> 0; return f; }
 
 const SUR = 'Veladić Oskarin Terzović Halvard Mirelli Quandt Brešnik Tolvaj Abeyo Castrel Drumond Ekström Falvey Gorecki Hultman Ibarrel Jelavac Kestner Lomidze Marchetto Nwari Olmedal Pavlinac Rosmer Strand Tavenier Ulmanis Vantongel Wexley Yarrow Zubovac Adomaki Bellweg Corvane Dragutin Esteral Fenwright Grabar Hjelm Isakov Jorvik Kranjević Lundell Montero Nadaré Orlić Pellgrin Quill Radovac Sembaye Tresk Ustinov Vukmanac Willard Xhaka-Lund Yelland Zorn Amberly Bassong Cedrun Dovlat Elgaard Fossati Gligorin Harrow Ivkanec Jansky Kovelj Lazenby Mbarro Nestor Obrecht Petrak Rimac Sorvane Tiberg Urosev Vesper Wolde Zelenko Anselmi Brandvik Coric Dunmore Ervine Farkaš Galvão Hoshide Illarra Joubert Kallon Lesjak Moravec Norling Okpaku Prodan Rensing Savela Thorne Umarov Vidmarin'.split(' ').filter(n => n !== 'Xhaka-Lund');
 const INI = 'ABDEFGIJKLMNOPRSTV';
