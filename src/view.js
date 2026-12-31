@@ -61,7 +61,8 @@ export class View {
       if (stop) break; if (key && !tail) break;
     }
     this.held = { v: clamp(side / 260, -1, 1) * (this.us ? -1 : 1), min: n0 }; for (const [k, v] of this.cnt) v < .3 ? this.cnt.delete(k) : this.cnt.set(k, v * .94); this.mean = Array.from(S, v => v / max(1, n)); this.path.push(...seq.slice(-3)); if (this.path.length > 4) this.path.splice(0, this.path.length - 4); this.aim(); this.minute = m.minute();
-    if (key) { const at = key.at, a = max(0, at - 50), L = this.F.slice(a, this.F.length).filter(f => f.half === key.e.half); if (L.length > 25) { const P = new Plan(); P.run(L, true); this.clip = { L, e: key.e, to: key.to, shot: at - a, t: 0, said: 0, hold: 0, cue: -1, goal: false }; } }
+    if (key) { const at = key.at, a = max(0, at - 50, this.F.indexOf(this.end) + 1), L = this.F.slice(a, this.F.length).filter(f => f.half === key.e.half); if (L.length > 12) { this.end = L.at(-1);      // what was already shown is not shown again when the next chance follows at once
+      const P = new Plan(); P.run(L, true); this.clip = { L, e: key.e, to: key.to, shot: at - a, t: 0, said: 0, hold: 0, cue: -1, goal: false }; } }
   }
   me(x, y) { return this.us ? this.turn(LEN - x, WID - y) : this.turn(x, y); }        // our side starts to the right, or upwards
   aim(now) {   // where the tokens stand between chances; nobody stands on anybody
