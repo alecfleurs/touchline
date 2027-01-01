@@ -36,7 +36,7 @@ export const EDGE = { k: .044, max: .2 };
 const EVEN = { pass: .006, '4-1-2-1-2': .006 }, own = s => (EVEN[s.style] || 0) + (EVEN[s.form] || 0);      // measured: these two win a little less often than the others
 export const edge = (a, b) => 1 + own(a) - own(b) + clamp(suit(a, b).sum * EDGE.k / 2, -EDGE.max / 2, EDGE.max / 2);
 // practice: how well a side knows its style and its formation, 0 to 100. Rivals know theirs better in the higher divisions.
-export const BASEKNOW = [82, 75, 68, 60], moved = s => Object.keys(s.at || {}).length, drill = (know, s) => know ? Math.max(20, ((know[s.style] ?? 40) + (know[s.form] ?? 40)) / 2 - 2.5 * moved(s)) : 60, skill = k => (k - 60) * .0009, EFFORT = [-.022, 0, .022], LEGS = [.86, 1, 1.14], TIRE = .95;
+export const BASEKNOW = [82, 75, 68, 60], moved = s => Object.keys(s.at || {}).length, drill = (know, s) => know ? Math.max(20, ((know[s.style] ?? 40) + (know[s.form] ?? 40)) / 2 - 2.5 * moved(s)) : 60, skill = k => (k - 60) * .0009, EFFORT = [-.022, 0, .022], LEGS = [.86, 1, 1.14], TIRE = .88;
 export const tacOf = s => { const T = STYLES[s.style].tac; return { ...T, men: s.men + 1, lin: s.line, foc: [.7, 1, 1.3][s.way], pre: clamp(T.pre + ((s.eff ?? 1) - 1), 0, 2), tak: s.tak ?? 1, wid: T.wid + ((s.wid ?? 1) - 1) * .8, tem: T.tem + ((s.tem ?? 1) - 1) * .5 }; };
 // S: the two plans; S.know: what each side has practised; S.duty: our own duties by formation; S.own: our side
 export function apply(m, S) {
@@ -168,7 +168,7 @@ function week(W, L, up, news, cup) { const played = new Map(L.map(q => [q.id, q]
   for (const p of W.sq) {
     const q = played.get(p.id); if (!q) { if (p.ban) p.ban--; } if (q) { p.con = Math.round(q.en * 100); p.all ??= { ...p.s }; for (const s of [p.s, p.all]) { s.m++; s.g += q.g; s.as += q.as; } if (q.r) p.fm = [...(p.fm || []), q.r].slice(-5); if (q.inj) { p.inj = 1 + Math.round(clamp((.7 - q.en) * 10, 0, 3)) + (R() < .4); news.push(`${p.name} is injured for ${p.inj} round${p.inj > 1 ? 's' : ''}`); } if (q.red) { p.ban = 1; news.push(`${p.name} is banned for the next match`); } else if (q.yellow && ++p.yc % 4 === 0) { p.ban = 1; news.push(`${p.name} has four yellow cards and misses the next match`); } } else if (p.inj && !cup) p.inj--;
     // a week passes: legs come back, and men grow by playing and training
-    p.con = Math.round(p.con + (100 - p.con) * ((W.train === 'rest' ? .85 : .55) * (cup ? .6 : 1) + (p.a.sta - 10) * .008)); const got = gain(W, p, q ? q.min : 0, cup); p.xp += got || (cup ? 0 : -Math.max(0, p.age - 30) * 4); p.gr = Math.round(got);
+    p.con = Math.round(p.con + (100 - p.con) * ((W.train === 'rest' ? .9 : .72) * (cup ? .75 : 1) + (p.a.sta - 10) * .008)); const got = gain(W, p, q ? q.min : 0, cup); p.xp += got || (cup ? 0 : -Math.max(0, p.age - 30) * 4); p.gr = Math.round(got);
     while (p.xp >= 100) { p.xp -= 100; change(p, 1, W.train); up.push(p.id); } while (p.xp <= -100) { p.xp += 100; change(p, -1); }
   }
 }
