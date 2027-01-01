@@ -112,3 +112,8 @@ test('a match that is put away and taken up again runs on exactly as it would ha
   assert.ok(big < 400000, `${big}`);
   const o = { a: undefined, b: -0, c: NaN, d: new Map([[1, new Set([2])]]), e: [undefined, Infinity], f: new Float32Array([1, 2]) }; o.me = o; const b = unpack(JSON.parse(JSON.stringify(pack(o)))); assert.ok(b.me === b && Object.is(b.b, -0) && Number.isNaN(b.c) && 'a' in b && b.d.get(1).has(2) && b.e[1] === Infinity && b.e.length === 2 && b.f[1] === 2);
 });
+test('a man who left can come back in the same season, also one sold before sales were written down', () => {
+  const W = g.newWorld(null), p = W.sq.find(p => p.pos !== 'GK' && p.age < 26), m0 = W.money; assert.deepEqual(W.sold, []); W.off = [{ id: p.id, c: 5, fee: 9e6, max: 9e6, n: 0 }]; assert.equal(g.deal(W, p.id, 'sure'), 'sold'); assert.equal(W.sold[0].c, 5); assert.ok(!g.P(W, p.id)); assert.equal(g.back(W, p.id), p); assert.equal(W.money, m0); assert.ok(g.P(W, p.id)); assert.deepEqual(W.sold, []); assert.equal(g.back(W, p.id), false); assert.equal(new Set(W.sq.map(p => p.no)).size, W.sq.length);
+  for (let i = 0; i < 6; i++) { while (g.next(W).cup) g.finish(W, 0, 1, []); g.finish(W, 1, 0, []); } p.age = 20; const r = JSON.parse(W.s0).sq.find(q => q.id === p.id); W.money = 0; g.sell(W, p.id, 23e6); delete W.sold; const X = g.mend(JSON.parse(JSON.stringify(W))); assert.equal(X.sold.length, 1); const o = X.sold[0]; assert.equal(o.p.name, p.name); assert.ok(g.rate(o.p) > g.rate(r)); assert.ok(o.fee <= 23e6 && g.back(X, p.id)); assert.ok(X.money >= 0 && g.P(X, p.id));
+  const Y = g.intake(JSON.parse(JSON.stringify({ ...X, sold: [{ p: { ...p, id: 77 }, fee: 'x', c: 99 }, null, { p }] }))); assert.ok(Y.sold.length === 1 && Y.sold[0].fee === 0 && Y.sold[0].c === 0);
+});
